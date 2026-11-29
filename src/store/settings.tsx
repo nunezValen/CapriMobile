@@ -1,6 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import AsyncStorage from '@react-native-async-storage/async-storage'
-import * as SecureStore from 'expo-secure-store'
+import * as SecureStore from '../lib/secureStore'
 import { getLocales } from 'expo-localization'
 import type { Lang } from '../i18n'
 

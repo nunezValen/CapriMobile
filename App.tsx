@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import { AppState, View } from 'react-native'
+import { AppState, Platform, View } from 'react-native'
 import { StatusBar } from 'expo-status-bar'
 import * as SplashScreen from 'expo-splash-screen'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
@@ -69,12 +69,19 @@ function Root(): React.JSX.Element {
 export default function App(): React.JSX.Element | null {
   const [fontsLoaded] = useFonts({ Rajdhani_500Medium, Rajdhani_600SemiBold, Rajdhani_700Bold, ShareTechMono_400Regular })
   if (!fontsLoaded) return null
-  return (
+  const app = (
     <SafeAreaProvider style={{ backgroundColor: cp.bg }}>
       <StatusBar style="light" />
       <SettingsProvider>
         <Root />
       </SettingsProvider>
     </SafeAreaProvider>
+  )
+  if (Platform.OS !== 'web') return app
+  // Browser preview: the app in a phone-sized frame
+  return (
+    <View style={{ flex: 1, backgroundColor: '#050304', alignItems: 'center', justifyContent: 'center' }}>
+      <View style={{ width: 400, height: '100%', maxHeight: 860, borderWidth: 1, borderColor: cp.redLine, overflow: 'hidden' }}>{app}</View>
+    </View>
   )
 }

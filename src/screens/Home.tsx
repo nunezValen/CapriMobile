@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
-import { ActivityIndicator, Animated, Easing, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View, type ScrollViewInstance } from 'react-native'
+import { ActivityIndicator, Animated, Easing, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View, type ScrollViewInstance } from 'react-native'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import * as Haptics from 'expo-haptics'
 import Svg, { Circle, Path, Rect } from 'react-native-svg'
@@ -61,8 +61,15 @@ export function Home({ onSettings }: { onSettings: () => void }): React.JSX.Elem
   const logScroll = useRef<ScrollViewInstance>(null)
   const restMood = useRef<CapriMood>('standing')
 
+  // Happy and curious are reactions (happy is a close-up clip, like on the desktop): she goes back to standing
+  useEffect(() => {
+    if (mood !== 'happy' && mood !== 'curious') return
+    const id = setTimeout(() => setMood('standing'), mood === 'happy' ? 3500 : 5000)
+    return () => clearTimeout(id)
+  }, [mood])
+
   const capriSize = Math.min(width * 0.72, 320)
-  const nameVar = settings.name ? ` ${settings.name}` : ''
+  const nameVar = settings.name ? `, ${settings.name}` : ''
 
   const addLog = (who: LogLine['who'], line: string): void => {
     setLog((l) => [...l, { id: nextId.current++, who, text: line }].slice(-MAX_LOG))
@@ -120,6 +127,8 @@ export function Home({ onSettings }: { onSettings: () => void }): React.JSX.Elem
       setPcTask(task)
       setPcLines([])
       setSay('')
+      // She leaves as herself, not as the thinking eye
+      setMood('standing')
       void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium)
       const left = waitPhase('leaving')
       setPhase('leaving')
@@ -216,6 +225,8 @@ export function Home({ onSettings }: { onSettings: () => void }): React.JSX.Elem
             onSubmitEditing={() => void send(text)}
             editable={!mic.listening}
             blurOnSubmit={false}
+            // On a computer (the browser preview) the keyboard is the main way in: ready to type
+            autoFocus={Platform.OS === 'web'}
           />
         </View>
         {text.trim() ? (
@@ -316,20 +327,25 @@ function MicButton({ listening, disabled, label, onDown, onUp }: { listening: bo
   )
 }
 
+/** Icons sit in a View: on the web a bare svg would be painted under the frame's absolute background */
 function MicIcon({ color }: { color: string }): React.JSX.Element {
   return (
-    <Svg width={22} height={22} viewBox="0 0 24 24">
-      <Rect x={9} y={3} width={6} height={11} rx={3} fill={color} />
-      <Path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7" stroke={color} strokeWidth={2} fill="none" strokeLinecap="square" />
-    </Svg>
+    <View>
+      <Svg width={22} height={22} viewBox="0 0 24 24">
+        <Rect x={9} y={3} width={6} height={11} rx={3} fill={color} />
+        <Path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7" stroke={color} strokeWidth={2} fill="none" strokeLinecap="square" />
+      </Svg>
+    </View>
   )
 }
 
 function SendIcon(): React.JSX.Element {
   return (
-    <Svg width={20} height={20} viewBox="0 0 24 24">
-      <Path d="M3 4l18 8-18 8 3-8-3-8zM6 12h8" stroke="#140808" strokeWidth={2.2} fill="none" strokeLinejoin="miter" />
-    </Svg>
+    <View>
+      <Svg width={20} height={20} viewBox="0 0 24 24">
+        <Path d="M3 4l18 8-18 8 3-8-3-8zM6 12h8" stroke="#140808" strokeWidth={2.2} fill="none" strokeLinejoin="miter" />
+      </Svg>
+    </View>
   )
 }
 

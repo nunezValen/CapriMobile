@@ -1,5 +1,6 @@
 import React, { useState } from 'react'
 import {
+  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -57,9 +58,11 @@ export function CpFrame({ tone = 'idle', cut = 10, style, children, marker }: Fr
   }
   const { line, fill } = TONES[tone]
   return (
-    <View style={style} onLayout={onLayout}>
+    // zIndex 0 makes the frame its own layer and -1 keeps the outline behind what's inside: on the web
+    // an absolute svg would otherwise paint over a text field and hide what's typed
+    <View style={[{ zIndex: 0 }, style]} onLayout={onLayout}>
       {size.w > 0 && (
-        <Svg style={StyleSheet.absoluteFill} width={size.w} height={size.h} pointerEvents="none">
+        <Svg style={[StyleSheet.absoluteFill, { zIndex: -1 }]} width={size.w} height={size.h} pointerEvents="none">
           <Polygon points={chamfer(size.w, size.h, cut)} fill={line} />
           <Polygon points={chamfer(size.w, size.h, cut - 0.4, 1)} fill={fill} />
         </Svg>
@@ -205,5 +208,6 @@ const s = StyleSheet.create({
   seg: { height: 4, width: 22, backgroundColor: 'rgba(255, 95, 87, 0.18)' },
   inputFrame: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, paddingVertical: 4, gap: 10 },
   inputPrompt: { fontFamily: fonts.mono, color: cp.red, fontSize: 18 },
-  input: { flex: 1, fontFamily: fonts.ui, fontSize: 18, color: cp.text, paddingVertical: 10 }
+  // No browser focus ring in the web preview: the red frame already shows the field
+  input: { flex: 1, fontFamily: fonts.ui, fontSize: 18, color: cp.text, paddingVertical: 10, ...(Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : {}) }
 })

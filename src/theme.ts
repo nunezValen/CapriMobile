@@ -11,7 +11,7 @@ export const cp = {
   panel: '#110a0b',
   text: '#e6d6cb',
   muted: '#9b8279',
-  placeholder: '#5d4540',
+  placeholder: '#8f716a',
   warnLine: 'rgba(252, 238, 10, 0.45)',
   warnFill: '#141106',
   ghostRed: '#ff003c',
