@@ -1,0 +1,374 @@
+import React, { useCallback, useEffect, useRef, useState } from 'react'
+import { ActivityIndicator, Animated, Easing, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View, type ScrollViewInstance } from 'react-native'
+import AsyncStorage from '@react-native-async-storage/async-storage'
+import * as Haptics from 'expo-haptics'
+import Svg, { Circle, Path, Rect } from 'react-native-svg'
+import { handleUserText, type AgentHooks } from '../brain/agent'
+import { GlitchCapri, type CapriMood, type CapriPhase } from '../capri/GlitchCapri'
+import { playSfx } from '../capri/sfx'
+import { link, type LinkState } from '../link/client'
+import type { ChatTurn } from '../link/protocol'
+import { useSettings } from '../store/settings'
+import { useT, type MessageKey } from '../i18n'
+import { cp, fonts } from '../theme'
+import { CpFrame, CpInput, CpLabel } from '../ui/Cp'
+import { Screen } from '../ui/Screen'
+import { speak, stopSpeaking } from '../voice/tts'
+import { useMic } from '../voice/useMic'
+
+interface LogLine {
+  id: number
+  who: 'me' | 'her'
+  text: string
+}
+
+const GREETED_ITEM = 'capri.greeted'
+const MAX_LOG = 40
+const MAX_HISTORY = 16
+
+const LINK_LABEL: Record<LinkState, MessageKey> = {
+  online: 'link_online',
+  offline: 'link_offline',
+  connecting: 'link_connecting',
+  unpaired: 'link_none'
+}
+
+function useLinkState(): LinkState {
+  const [state, setState] = useState<LinkState>(link.getState())
+  useEffect(() => link.onState(setState), [])
+  return state
+}
+
+/** Her home on the phone: Capri, what she just said, the chat, the mic, and where she is when she's on the PC */
+export function Home({ onSettings }: { onSettings: () => void }): React.JSX.Element {
+  const t = useT()
+  const { settings } = useSettings()
+  const { width } = useWindowDimensions()
+  const linkState = useLinkState()
+
+  const [phase, setPhase] = useState<CapriPhase>('here')
+  const [mood, setMood] = useState<CapriMood>('standing')
+  const [say, setSay] = useState('')
+  const [log, setLog] = useState<LogLine[]>([])
+  const [text, setText] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [pcLines, setPcLines] = useState<string[]>([])
+  const [pcTask, setPcTask] = useState('')
+
+  const history = useRef<ChatTurn[]>([])
+  const nextId = useRef(1)
+  const phaseWaiter = useRef<{ phase: CapriPhase; resolve: () => void } | null>(null)
+  const logScroll = useRef<ScrollViewInstance>(null)
+  const restMood = useRef<CapriMood>('standing')
+
+  const capriSize = Math.min(width * 0.72, 320)
+  const nameVar = settings.name ? ` ${settings.name}` : ''
+
+  const addLog = (who: LogLine['who'], line: string): void => {
+    setLog((l) => [...l, { id: nextId.current++, who, text: line }].slice(-MAX_LOG))
+  }
+
+  /** She says a line: bubble, log, voice; she talks while the voice plays */
+  const sayLine = useCallback(
+    (line: string, after: CapriMood = 'standing') => {
+      setSay(line)
+      addLog('her', line)
+      restMood.current = after
+      playSfx('blip', 0.35)
+      if (settings.voice) {
+        setMood('talking')
+        void speak(line, settings.lang, () => setMood(restMood.current))
+      } else {
+        setMood(after)
+      }
+    },
+    [settings.voice, settings.lang]
+  )
+
+  // Hello once per launch; the very first time she introduces herself
+  useEffect(() => {
+    let cancelled = false
+    void AsyncStorage.getItem(GREETED_ITEM).then((seen) => {
+      if (cancelled) return
+      sayLine(t(seen ? 'hello_back' : 'hello_first', { name: nameVar }), 'standing')
+      if (!seen) void AsyncStorage.setItem(GREETED_ITEM, '1')
+    })
+    return () => {
+      cancelled = true
+      stopSpeaking()
+    }
+  }, [])
+
+  const waitPhase = (target: CapriPhase): Promise<void> =>
+    new Promise((resolve) => {
+      phaseWaiter.current = { phase: target, resolve }
+    })
+
+  const onPhaseDone = (done: CapriPhase): void => {
+    if (done === 'leaving') setPhase('gone')
+    if (done === 'arriving') setPhase('here')
+    const waiter = phaseWaiter.current
+    if (waiter && waiter.phase === done) {
+      phaseWaiter.current = null
+      waiter.resolve()
+    }
+  }
+
+  const hooks: AgentHooks = {
+    leaveForPc: async (task) => {
+      stopSpeaking()
+      setPcTask(task)
+      setPcLines([])
+      setSay('')
+      void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium)
+      const left = waitPhase('leaving')
+      setPhase('leaving')
+      await left
+    },
+    pcProgress: (line) => setPcLines((l) => [...l, line].slice(-4)),
+    backFromPc: async () => {
+      const back = waitPhase('arriving')
+      setPhase('arriving')
+      await back
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)
+    }
+  }
+
+  const send = async (raw: string): Promise<void> => {
+    const line = raw.trim()
+    if (!line || busy) return
+    setText('')
+    stopSpeaking()
+    addLog('me', line)
+    setBusy(true)
+    setMood('thinking')
+    try {
+      const reply = await handleUserText(line, history.current, hooks)
+      history.current = [...history.current, { role: 'user' as const, content: line }, { role: 'assistant' as const, content: reply.say }].slice(-MAX_HISTORY)
+      // Whatever happened, she ends up on the phone
+      setPhase((p) => (p === 'here' ? p : 'arriving'))
+      sayLine(reply.say, reply.mood === 'sleep' ? 'sleep' : reply.mood === 'happy' ? 'happy' : reply.mood === 'curious' ? 'curious' : 'standing')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const mic = useMic(settings.lang, (heard) => void send(heard))
+
+  useEffect(() => {
+    if (mic.problem) sayLine(t(mic.problem === 'denied' ? 'mic_denied' : 'mic_unavailable'), 'curious')
+  }, [mic.problem])
+
+  useEffect(() => {
+    const id = setTimeout(() => logScroll.current?.scrollToEnd({ animated: true }), 60)
+    return () => clearTimeout(id)
+  }, [log.length])
+
+  const away = phase === 'gone' || phase === 'leaving'
+  const shown = mic.listening ? mic.partial || t('home_listening') : say
+  const pcName = link.pcName || 'PC'
+
+  return (
+    <Screen
+      tag={away ? 'remote' : 'online'}
+      right={
+        <View style={styles.barRight}>
+          <LinkChip state={linkState} label={t(LINK_LABEL[linkState])} />
+          <Pressable onPress={onSettings} hitSlop={10} accessibilityLabel={t('set_title')}>
+            <GearIcon />
+          </Pressable>
+        </View>
+      }
+    >
+      <View style={styles.stage}>
+        <View style={{ width: capriSize, height: capriSize, alignItems: 'center', justifyContent: 'center' }}>
+          <GlitchCapri mood={busy && phase === 'here' && mood !== 'talking' ? 'thinking' : mood} phase={phase} size={capriSize} onPhaseDone={onPhaseDone} />
+          {phase === 'gone' && <AwayPanel title={t('pc_away', { pc: pcName.toUpperCase() })} task={pcTask} lines={pcLines} working={t('pc_working')} />}
+        </View>
+
+        {!!shown && !away && (
+          <CpFrame tone="active" marker style={styles.bubble}>
+            <CpLabel style={{ color: mic.listening ? cp.yellow : cp.redDim }}>{mic.listening ? '// mic' : '// capri'}</CpLabel>
+            <Text style={[styles.bubbleText, mic.listening && { color: cp.muted }]} numberOfLines={6}>
+              {shown}
+            </Text>
+          </CpFrame>
+        )}
+      </View>
+
+      <ScrollView ref={logScroll} style={styles.log} contentContainerStyle={{ paddingHorizontal: 20, paddingVertical: 8, gap: 6 }}>
+        {log.length <= 1 && <Text style={styles.tip}>{t(link.isPaired() ? 'tip_pc' : 'tip_phone')}</Text>}
+        {log.slice(0, -1).map((l) => (
+          <Text key={l.id} style={[styles.logLine, l.who === 'me' ? styles.logMe : styles.logHer]}>
+            <Text style={styles.logWho}>{l.who === 'me' ? '> ' : 'C: '}</Text>
+            {l.text}
+          </Text>
+        ))}
+      </ScrollView>
+
+      <View style={styles.inputRow}>
+        <View style={{ flex: 1 }}>
+          <CpInput
+            value={text}
+            onChangeText={setText}
+            placeholder={mic.listening ? t('home_listening') : t('home_placeholder')}
+            returnKeyType="send"
+            onSubmitEditing={() => void send(text)}
+            editable={!mic.listening}
+            blurOnSubmit={false}
+          />
+        </View>
+        {text.trim() ? (
+          <Pressable onPress={() => void send(text)} disabled={busy} style={({ pressed }) => ({ opacity: busy ? 0.4 : pressed ? 0.7 : 1 })}>
+            <CpFrame tone="solid" cut={9} style={styles.roundBtn}>
+              {busy ? <ActivityIndicator color="#140808" size="small" /> : <SendIcon />}
+            </CpFrame>
+          </Pressable>
+        ) : (
+          <MicButton
+            listening={mic.listening}
+            disabled={busy || away}
+            label={t('home_hold')}
+            onDown={() => {
+              stopSpeaking()
+              void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)
+              void mic.start()
+            }}
+            onUp={mic.stop}
+          />
+        )}
+      </View>
+    </Screen>
+  )
+}
+
+function LinkChip({ state, label }: { state: LinkState; label: string }): React.JSX.Element {
+  const color = state === 'online' ? cp.cyan : state === 'connecting' ? cp.yellow : state === 'offline' ? cp.red : cp.redDim
+  return (
+    <View style={styles.chip}>
+      <View style={[styles.chipDot, { backgroundColor: color }]} />
+      <Text style={[styles.chipText, { color }]}>{label}</Text>
+    </View>
+  )
+}
+
+/** What's left on the phone while she's on the PC: where she went, what she was asked, what she's doing */
+function AwayPanel({ title, task, lines, working }: { title: string; task: string; lines: string[]; working: string }): React.JSX.Element {
+  const sweep = useRef(new Animated.Value(0)).current
+  useEffect(() => {
+    const loop = Animated.loop(Animated.timing(sweep, { toValue: 1, duration: 1400, easing: Easing.inOut(Easing.quad), useNativeDriver: true }))
+    loop.start()
+    return () => loop.stop()
+  }, [])
+  const x = sweep.interpolate({ inputRange: [0, 1], outputRange: [-80, 240] })
+  return (
+    <View style={StyleSheet.absoluteFill} pointerEvents="none">
+      <View style={styles.awayWrap}>
+        <CpFrame tone="warn" style={styles.away}>
+          <CpLabel style={{ color: cp.yellow }}>// remote session</CpLabel>
+          <Text style={styles.awayTitle}>{title}</Text>
+          {!!task && (
+            <Text style={styles.awayTask} numberOfLines={2}>
+              {'> '}
+              {task}
+            </Text>
+          )}
+          <View style={styles.busyTrack}>
+            <Animated.View style={[styles.busyBar, { transform: [{ translateX: x }] }]} />
+          </View>
+          {(lines.length ? lines : [working]).map((l, i) => (
+            <Text key={`${i}-${l}`} style={styles.awayLine} numberOfLines={1}>
+              {l}
+            </Text>
+          ))}
+        </CpFrame>
+      </View>
+    </View>
+  )
+}
+
+function MicButton({ listening, disabled, label, onDown, onUp }: { listening: boolean; disabled: boolean; label: string; onDown: () => void; onUp: () => void }): React.JSX.Element {
+  const pulse = useRef(new Animated.Value(0)).current
+  useEffect(() => {
+    if (!listening) {
+      pulse.setValue(0)
+      return
+    }
+    const loop = Animated.loop(Animated.timing(pulse, { toValue: 1, duration: 900, easing: Easing.out(Easing.quad), useNativeDriver: true }))
+    loop.start()
+    return () => loop.stop()
+  }, [listening])
+  return (
+    <Pressable onPressIn={onDown} onPressOut={onUp} disabled={disabled} accessibilityLabel={label} style={{ opacity: disabled ? 0.4 : 1 }}>
+      {listening && (
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            styles.micRing,
+            { opacity: pulse.interpolate({ inputRange: [0, 1], outputRange: [0.7, 0] }), transform: [{ scale: pulse.interpolate({ inputRange: [0, 1], outputRange: [1, 1.6] }) }] }
+          ]}
+        />
+      )}
+      <CpFrame tone={listening ? 'solid' : 'active'} cut={9} style={styles.roundBtn}>
+        <MicIcon color={listening ? '#140808' : cp.red} />
+      </CpFrame>
+    </Pressable>
+  )
+}
+
+function MicIcon({ color }: { color: string }): React.JSX.Element {
+  return (
+    <Svg width={22} height={22} viewBox="0 0 24 24">
+      <Rect x={9} y={3} width={6} height={11} rx={3} fill={color} />
+      <Path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7" stroke={color} strokeWidth={2} fill="none" strokeLinecap="square" />
+    </Svg>
+  )
+}
+
+function SendIcon(): React.JSX.Element {
+  return (
+    <Svg width={20} height={20} viewBox="0 0 24 24">
+      <Path d="M3 4l18 8-18 8 3-8-3-8zM6 12h8" stroke="#140808" strokeWidth={2.2} fill="none" strokeLinejoin="miter" />
+    </Svg>
+  )
+}
+
+function GearIcon(): React.JSX.Element {
+  return (
+    <Svg width={22} height={22} viewBox="0 0 24 24">
+      <Path
+        d="M12 2.5l2 2.2 2.9-.6.9 2.8 2.8.9-.6 2.9 2.2 2-2.2 2 .6 2.9-2.8.9-.9 2.8-2.9-.6-2 2.2-2-2.2-2.9.6-.9-2.8-2.8-.9.6-2.9L1.8 12 4 10l-.6-2.9 2.8-.9.9-2.8 2.9.6z"
+        stroke={cp.red}
+        strokeWidth={1.5}
+        fill="none"
+      />
+      <Circle cx={12} cy={12} r={3.2} stroke={cp.red} strokeWidth={1.5} fill="none" />
+    </Svg>
+  )
+}
+
+const styles = StyleSheet.create({
+  barRight: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  chipDot: { width: 6, height: 6 },
+  chipText: { fontFamily: fonts.mono, fontSize: 10, letterSpacing: 1.6 },
+  stage: { alignItems: 'center', paddingTop: 10, paddingHorizontal: 20, gap: 10 },
+  bubble: { alignSelf: 'stretch', paddingVertical: 10, paddingLeft: 18, paddingRight: 14, gap: 4 },
+  bubbleText: { fontFamily: fonts.ui, fontSize: 18, lineHeight: 23, color: cp.text },
+  log: { flex: 1, marginTop: 6 },
+  tip: { fontFamily: fonts.mono, fontSize: 12, color: cp.redDim, letterSpacing: 0.6, textAlign: 'center', marginTop: 4 },
+  logLine: { fontFamily: fonts.uiMedium, fontSize: 15, lineHeight: 19 },
+  logMe: { color: cp.muted },
+  logHer: { color: cp.redHi },
+  logWho: { fontFamily: fonts.mono, fontSize: 12, color: cp.redDim },
+  inputRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 20, paddingTop: 8, paddingBottom: 12 },
+  roundBtn: { width: 52, height: 52, alignItems: 'center', justifyContent: 'center' },
+  micRing: { position: 'absolute', left: 0, top: 0, width: 52, height: 52, borderWidth: 2, borderColor: cp.red },
+  awayWrap: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 },
+  away: { alignSelf: 'stretch', paddingVertical: 14, paddingHorizontal: 16, gap: 6, overflow: 'hidden' },
+  awayTitle: { fontFamily: fonts.uiBold, fontSize: 26, letterSpacing: 2, color: cp.yellow },
+  awayTask: { fontFamily: fonts.mono, fontSize: 12, color: cp.text },
+  busyTrack: { height: 3, backgroundColor: 'rgba(252, 238, 10, 0.15)', overflow: 'hidden', marginVertical: 4 },
+  busyBar: { width: 80, height: 3, backgroundColor: cp.yellow },
+  awayLine: { fontFamily: fonts.mono, fontSize: 11, color: cp.muted }
+})

@@ -1,25 +1,108 @@
 {
   "expo": {
-    "name": "mobile-capri",
-    "slug": "mobile-capri",
-    "version": "1.0.0",
+    "name": "Capri",
+    "slug": "capri-mobile",
+    "scheme": "capri",
+    "version": "0.1.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#0b0708",
     "ios": {
-      "supportsTablet": true
+      "bundleIdentifier": "dev.capri.mobile",
+      "supportsTablet": true,
+      "config": {
+        "usesNonExemptEncryption": false
+      },
+      "infoPlist": {
+        "NSLocalNetworkUsageDescription": "Capri connects to Capri Desktop on your Wi-Fi to do things on your PC.",
+        "NSAppTransportSecurity": {
+          "NSAllowsLocalNetworking": true
+        },
+        "LSApplicationQueriesSchemes": [
+          "spotify",
+          "youtube",
+          "youtubemusic",
+          "whatsapp",
+          "instagram",
+          "tiktok",
+          "twitter",
+          "fb",
+          "telegram",
+          "discord",
+          "twitch",
+          "nflx",
+          "comgooglemaps",
+          "googlegmail",
+          "uber",
+          "waze",
+          "reddit",
+          "steam",
+          "mercadopago",
+          "meli"
+        ]
+      }
     },
     "android": {
+      "package": "dev.capri.mobile",
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#05030f",
         "foregroundImage": "./assets/android-icon-foreground.png",
-        "backgroundImage": "./assets/android-icon-background.png",
-        "monochromeImage": "./assets/android-icon-monochrome.png"
+        "backgroundImage": "./assets/android-icon-background.png"
       },
+      "permissions": [
+        "android.permission.RECORD_AUDIO",
+        "android.permission.CAMERA",
+        "com.android.alarm.permission.SET_ALARM"
+      ],
       "predictiveBackGestureEnabled": false
     },
     "web": {
       "favicon": "./assets/favicon.png"
-    }
+    },
+    "plugins": [
+      "expo-image",
+      [
+        "expo-audio",
+        {
+          "microphonePermission": false
+        }
+      ],
+      "expo-secure-store",
+      "expo-localization",
+      "expo-font",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 220,
+          "resizeMode": "contain",
+          "backgroundColor": "#0b0708"
+        }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Capri uses the camera only to scan the pairing code Capri Desktop shows.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false,
+          "barcodeScannerEnabled": true
+        }
+      ],
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "Capri listens when you hold the mic button.",
+          "speechRecognitionPermission": "Capri turns what you say into text so she can do it.",
+          "androidSpeechServicePackages": [
+            "com.google.android.googlequicksearchbox",
+            "com.google.android.as"
+          ]
+        }
+      ],
+      "./plugins/with-launcher-queries",
+      "./plugins/with-cleartext-lan",
+      "expo-asset"
+    ]
   }
 }

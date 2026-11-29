@@ -1,0 +1,176 @@
+import React, { useEffect, useState } from 'react'
+import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native'
+import AsyncStorage from '@react-native-async-storage/async-storage'
+import { link, type LinkState } from '../link/client'
+import { useSettings } from '../store/settings'
+import { useT, type Lang } from '../i18n'
+import { cp, fonts } from '../theme'
+import { CpBody, CpButton, CpFrame, CpInput, CpLabel, CpOption, PageHead } from '../ui/Cp'
+import { Screen } from '../ui/Screen'
+import { BrainForm } from './BrainForm'
+import { PairPanel } from './PairPanel'
+
+const appJson = require('../../app.json') as { expo: { version: string } }
+
+type Sub = 'main' | 'pair' | 'brain'
+
+const LANGS: { code: Lang; label: string }[] = [
+  { code: 'es', label: 'Español' },
+  { code: 'en', label: 'English' }
+]
+
+export function SettingsScreen({ onClose, onReset }: { onClose: () => void; onReset: () => void }): React.JSX.Element {
+  const t = useT()
+  const { settings, update, reset } = useSettings()
+  const [sub, setSub] = useState<Sub>('main')
+  const [name, setName] = useState(settings.name)
+  const [linkState, setLinkState] = useState<LinkState>(link.getState())
+  useEffect(() => link.onState(setLinkState), [])
+
+  const saveName = (): void => {
+    const clean = name.trim().slice(0, 40)
+    if (clean && clean !== settings.name) update({ name: clean })
+  }
+
+  const confirmUnpair = (): void => {
+    Alert.alert(t('set_unpair'), t('set_pairedWith', { pc: link.pcName }), [
+      { text: t('cancel'), style: 'cancel' },
+      {
+        text: t('set_unpair'),
+        style: 'destructive',
+        onPress: () => {
+          void link.unpair()
+          if (settings.brain === 'pc') update({ brain: 'none' })
+        }
+      }
+    ])
+  }
+
+  const confirmReset = (): void => {
+    Alert.alert(t('set_reset'), '', [
+      { text: t('cancel'), style: 'cancel' },
+      {
+        text: t('set_reset'),
+        style: 'destructive',
+        onPress: () => {
+          void (async () => {
+            await link.unpair().catch(() => undefined)
+            await AsyncStorage.removeItem('capri.greeted')
+            await reset()
+            onReset()
+          })()
+        }
+      }
+    ])
+  }
+
+  const back = (): void => {
+    if (sub !== 'main') setSub('main')
+    else {
+      saveName()
+      onClose()
+    }
+  }
+
+  const paired = linkState !== 'unpaired'
+  const brainLabel = settings.brain === 'pc' ? t('brain_usePc') : settings.brain === 'cloud' ? `${t('brain_useCloud')} · ${settings.cloud.model}` : t('brain_none')
+
+  return (
+    <Screen tag={sub === 'main' ? 'settings' : sub} onBack={back}>
+      <ScrollView key={sub} contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
+        {sub === 'pair' && (
+          <>
+            <PageHead index={2} tag={t('set_link')} title={t('pair_title')} sub={t('pair_sub')} />
+            <PairPanel
+              onPaired={() => {
+                if (settings.brain === 'none') update({ brain: 'pc' })
+                link.start()
+                setSub('main')
+              }}
+            />
+          </>
+        )}
+
+        {sub === 'brain' && (
+          <>
+            <PageHead index={3} tag={t('set_brain')} title={t('setup_brainTitle')} sub={t('setup_brainSub')} />
+            <BrainForm onSaved={() => setSub('main')} />
+          </>
+        )}
+
+        {sub === 'main' && (
+          <>
+            <PageHead index={0} tag="config" title={t('set_title')} />
+
+            <Section label={`01 // ${t('set_profile')}`}>
+              <CpLabel>{t('set_name')}</CpLabel>
+              <CpInput value={name} onChangeText={setName} onEndEditing={saveName} onSubmitEditing={saveName} returnKeyType="done" />
+              <CpLabel style={{ marginTop: 6 }}>{t('set_lang')}</CpLabel>
+              <View style={styles.row}>
+                {LANGS.map((l) => (
+                  <View key={l.code} style={{ flex: 1 }}>
+                    <CpOption title={l.label} active={settings.lang === l.code} onPress={() => update({ lang: l.code })} />
+                  </View>
+                ))}
+              </View>
+              <CpLabel style={{ marginTop: 6 }}>{t('set_voice')}</CpLabel>
+              <View style={styles.row}>
+                <View style={{ flex: 1 }}>
+                  <CpOption title={t('set_voiceOn')} active={settings.voice} onPress={() => update({ voice: true })} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <CpOption title={t('set_voiceOff')} active={!settings.voice} onPress={() => update({ voice: false })} />
+                </View>
+              </View>
+            </Section>
+
+            <Section label={`02 // ${t('set_link')}`}>
+              <CpFrame tone={linkState === 'online' ? 'active' : 'idle'} marker={linkState === 'online'} style={styles.status}>
+                <Text style={[styles.statusTitle, { color: paired ? cp.redHi : cp.redDim }]}>
+                  {paired ? t('set_pairedWith', { pc: link.pcName }) : t('set_notPaired')}
+                </Text>
+                {paired && (
+                  <Text style={[styles.statusSub, { color: linkState === 'online' ? cp.cyan : linkState === 'connecting' ? cp.yellow : cp.red }]}>
+                    {t(linkState === 'online' ? 'link_online' : linkState === 'connecting' ? 'link_connecting' : 'link_offline')}
+                  </Text>
+                )}
+              </CpFrame>
+              <View style={styles.row}>
+                <CpButton small ghost={paired} label={t('set_pairNew')} onPress={() => setSub('pair')} style={{ flex: 1 }} />
+                {paired && <CpButton small ghost label={t('set_unpair')} onPress={confirmUnpair} style={{ flex: 1 }} />}
+              </View>
+            </Section>
+
+            <Section label={`03 // ${t('set_brain')}`}>
+              <CpOption title={brainLabel} sub={t('setup_brainSub')} onPress={() => setSub('brain')} right={<Text style={styles.chev}>{'>'}</Text>} />
+            </Section>
+
+            <Section label={`04 // ${t('set_about')}`}>
+              <CpBody>{t('set_aboutText', { version: appJson.expo.version })}</CpBody>
+              <CpButton small ghost label={t('set_reset')} onPress={confirmReset} style={{ marginTop: 8 }} />
+            </Section>
+          </>
+        )}
+      </ScrollView>
+    </Screen>
+  )
+}
+
+function Section({ label, children }: { label: string; children: React.ReactNode }): React.JSX.Element {
+  return (
+    <View style={styles.section}>
+      <CpLabel style={{ color: cp.red }}>{label}</CpLabel>
+      <View style={{ gap: 8 }}>{children}</View>
+    </View>
+  )
+}
+
+const styles = StyleSheet.create({
+  page: { padding: 24, paddingTop: 28, paddingBottom: 48 },
+  section: { gap: 12, marginBottom: 28 },
+  row: { flexDirection: 'row', gap: 8 },
+  status: { paddingVertical: 12, paddingLeft: 18, paddingRight: 14, gap: 2 },
+  statusTitle: { fontFamily: fonts.uiBold, fontSize: 17, letterSpacing: 1, textTransform: 'uppercase' },
+  statusSub: { fontFamily: fonts.mono, fontSize: 11, letterSpacing: 1.6 },
+  chev: { fontFamily: fonts.mono, color: cp.red, fontSize: 16 }
+})

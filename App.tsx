@@ -1,20 +1,80 @@
-import { StatusBar } from 'expo-status-bar';
-import { StyleSheet, Text, View } from 'react-native';
+import React, { useEffect, useState } from 'react'
+import { AppState, View } from 'react-native'
+import { StatusBar } from 'expo-status-bar'
+import * as SplashScreen from 'expo-splash-screen'
+import { SafeAreaProvider } from 'react-native-safe-area-context'
+import { useFonts } from 'expo-font'
+import { Rajdhani_500Medium, Rajdhani_600SemiBold, Rajdhani_700Bold } from '@expo-google-fonts/rajdhani'
+import { ShareTechMono_400Regular } from '@expo-google-fonts/share-tech-mono'
+import { link } from './src/link/client'
+import { SettingsProvider, useSettings } from './src/store/settings'
+import { Boot } from './src/screens/Boot'
+import { Home } from './src/screens/Home'
+import { SettingsScreen } from './src/screens/SettingsScreen'
+import { Setup } from './src/screens/Setup'
+import { cp } from './src/theme'
 
-export default function App() {
-  return (
-    <View style={styles.container}>
-      <Text>Open up App.tsx to start working on your app!</Text>
-      <StatusBar style="auto" />
-    </View>
-  );
+void SplashScreen.preventAutoHideAsync().catch(() => undefined)
+
+type Page = 'boot' | 'setup' | 'home' | 'settings'
+
+function Root(): React.JSX.Element {
+  const { settings, loaded } = useSettings()
+  const [linkReady, setLinkReady] = useState(false)
+  const [page, setPage] = useState<Page>('boot')
+  const [booted, setBooted] = useState(false)
+
+  useEffect(() => {
+    link
+      .init()
+      .catch(() => undefined)
+      .finally(() => setLinkReady(true))
+  }, [])
+
+  const ready = loaded && linkReady
+  useEffect(() => {
+    if (ready) void SplashScreen.hideAsync().catch(() => undefined)
+  }, [ready])
+
+  // Keep the link to the PC up only while the app is in front
+  useEffect(() => {
+    if (!linkReady) return
+    if (AppState.currentState === 'active') link.start()
+    const sub = AppState.addEventListener('change', (s) => {
+      if (s === 'active') link.start()
+      else if (s === 'background') link.stop()
+    })
+    return () => sub.remove()
+  }, [linkReady])
+
+  useEffect(() => {
+    if (booted && ready && page === 'boot') setPage(settings.setupDone ? 'home' : 'setup')
+  }, [booted, ready, page, settings.setupDone])
+
+  if (!ready) return <View style={{ flex: 1, backgroundColor: cp.bg }} />
+  if (page === 'boot') return <Boot onDone={() => setBooted(true)} />
+  if (page === 'setup')
+    return (
+      <Setup
+        onDone={() => {
+          link.start()
+          setPage('home')
+        }}
+      />
+    )
+  if (page === 'settings') return <SettingsScreen onClose={() => setPage('home')} onReset={() => setPage('setup')} />
+  return <Home onSettings={() => setPage('settings')} />
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#fff',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-});
+export default function App(): React.JSX.Element | null {
+  const [fontsLoaded] = useFonts({ Rajdhani_500Medium, Rajdhani_600SemiBold, Rajdhani_700Bold, ShareTechMono_400Regular })
+  if (!fontsLoaded) return null
+  return (
+    <SafeAreaProvider style={{ backgroundColor: cp.bg }}>
+      <StatusBar style="light" />
+      <SettingsProvider>
+        <Root />
+      </SettingsProvider>
+    </SafeAreaProvider>
+  )
+}
