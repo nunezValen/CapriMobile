@@ -6,6 +6,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context'
 import { useFonts } from 'expo-font'
 import { Rajdhani_500Medium, Rajdhani_600SemiBold, Rajdhani_700Bold } from '@expo-google-fonts/rajdhani'
 import { ShareTechMono_400Regular } from '@expo-google-fonts/share-tech-mono'
+import { canDrawOverlays, overlaySupported, startOverlay, stopOverlay } from './modules/capri-apps'
 import { link } from './src/link/client'
 import { SettingsProvider, useSettings } from './src/store/settings'
 import { Boot } from './src/screens/Boot'
@@ -46,6 +47,21 @@ function Root(): React.JSX.Element {
     })
     return () => sub.remove()
   }, [linkReady])
+
+  // Floating Capri (Android): hidden while the app is open, over everything once it's left
+  useEffect(() => {
+    if (!overlaySupported || !ready) return
+    const sync = (state: string): void => {
+      if (!settings.overlay || !settings.setupDone || !canDrawOverlays()) {
+        stopOverlay()
+        return
+      }
+      startOverlay(settings.lang, settings.name, settings.voice, state !== 'active')
+    }
+    sync(AppState.currentState ?? 'active')
+    const sub = AppState.addEventListener('change', sync)
+    return () => sub.remove()
+  }, [ready, settings.overlay, settings.setupDone, settings.lang, settings.name, settings.voice])
 
   useEffect(() => {
     if (booted && ready && page === 'boot') setPage(settings.setupDone ? 'home' : 'setup')

@@ -18,6 +18,8 @@ export interface Settings {
   name: string
   lang: Lang
   voice: boolean
+  /** Android: she floats over other apps once the app is left */
+  overlay: boolean
   brain: BrainMode
   cloud: CloudBrain
 }
@@ -35,6 +37,7 @@ const DEFAULTS: Settings = {
   name: '',
   lang: defaultLang(),
   voice: true,
+  overlay: false,
   brain: 'none',
   cloud: { preset: 'openai', baseUrl: 'https://api.openai.com/v1', model: '' }
 }

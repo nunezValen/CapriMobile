@@ -1,11 +1,16 @@
 package dev.capri.apps
 
+import android.app.AppOpsManager
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.app.SearchManager
+import android.net.Uri
+import android.os.Build
+import android.os.Process
 import android.provider.AlarmClock
+import android.provider.Settings
 import android.provider.MediaStore
 import expo.modules.kotlin.exception.Exceptions
 import expo.modules.kotlin.modules.Module
@@ -86,6 +91,63 @@ class CapriAppsModule : Module() {
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
       if (intent.resolveActivity(context.packageManager) == null) return@Function false
       startOrFalse(intent)
+    }
+
+    // ---------- Capri floating over other apps (CapriOverlayService) ----------
+
+    /** "Display over other apps", granted by the user in settings */
+    Function("canDrawOverlays") {
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) Settings.canDrawOverlays(context) else true
+    }
+
+    /** Usage access: lets her know which app is in front (only its name) */
+    Function("hasUsageAccess") { hasUsageAccess(context) }
+
+    Function("openOverlaySettings") {
+      startOrFalse(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+
+    Function("openUsageSettings") {
+      startOrFalse(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+
+    /** Starts her service (hidden while the app is open) or updates how she talks */
+    Function("startOverlay") { lang: String, name: String, voice: Boolean, visible: Boolean ->
+      val running = CapriOverlayService.instance
+      if (running != null) {
+        running.configure(lang, name, voice)
+        running.setVisible(visible)
+        return@Function true
+      }
+      try {
+        CapriOverlayService.start(context, lang, name, voice, visible)
+        true
+      } catch (e: Exception) {
+        // Android may refuse to start it from the background: it starts the next time the app opens
+        false
+      }
+    }
+
+    Function("stopOverlay") { CapriOverlayService.stop(context) }
+
+    /** The app came to the front (hide her) or was left (show her) */
+    Function("setOverlayVisible") { visible: Boolean ->
+      CapriOverlayService.instance?.setVisible(visible) != null
+    }
+
+    Function("overlaySay") { line: String -> CapriOverlayService.instance?.say(line) }
+  }
+
+  companion object {
+    fun hasUsageAccess(context: Context): Boolean {
+      val ops = context.getSystemService(Context.APP_OPS_SERVICE) as AppOpsManager
+      val mode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        ops.unsafeCheckOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), context.packageName)
+      } else {
+        @Suppress("DEPRECATION")
+        ops.checkOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), context.packageName)
+      }
+      return mode == AppOpsManager.MODE_ALLOWED
     }
   }
 

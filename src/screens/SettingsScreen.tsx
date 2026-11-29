@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react'
-import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { Alert, AppState, ScrollView, StyleSheet, Text, View } from 'react-native'
 import AsyncStorage from '@react-native-async-storage/async-storage'
+import { canDrawOverlays, hasUsageAccess, openOverlaySettings, openUsageSettings, overlaySupported } from '../../modules/capri-apps'
 import { link, type LinkState } from '../link/client'
 import { useSettings } from '../store/settings'
 import { useT, type Lang } from '../i18n'
@@ -26,6 +27,13 @@ export function SettingsScreen({ onClose, onReset }: { onClose: () => void; onRe
   const [name, setName] = useState(settings.name)
   const [linkState, setLinkState] = useState<LinkState>(link.getState())
   useEffect(() => link.onState(setLinkState), [])
+  // The permissions are granted in Android's settings: read them again when the user comes back
+  const [perms, setPerms] = useState({ overlay: canDrawOverlays(), usage: hasUsageAccess() })
+  useEffect(() => {
+    if (!overlaySupported) return
+    const sub = AppState.addEventListener('change', (s) => s === 'active' && setPerms({ overlay: canDrawOverlays(), usage: hasUsageAccess() }))
+    return () => sub.remove()
+  }, [])
 
   const saveName = (): void => {
     const clean = name.trim().slice(0, 40)
@@ -141,11 +149,35 @@ export function SettingsScreen({ onClose, onReset }: { onClose: () => void; onRe
               </View>
             </Section>
 
-            <Section label={`03 // ${t('set_brain')}`}>
+            {overlaySupported && (
+              <Section label={`03 // ${t('set_overlay')}`}>
+                <CpBody>{t('set_overlaySub')}</CpBody>
+                <View style={styles.row}>
+                  <View style={{ flex: 1 }}>
+                    <CpOption
+                      title={t('set_overlayOn')}
+                      active={settings.overlay}
+                      onPress={() => {
+                        update({ overlay: true })
+                        if (!perms.overlay) openOverlaySettings()
+                      }}
+                    />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <CpOption title={t('set_overlayOff')} active={!settings.overlay} onPress={() => update({ overlay: false })} />
+                  </View>
+                </View>
+                <PermRow label={t('set_permOverlay')} granted={perms.overlay} onGrant={openOverlaySettings} grantedText={t('set_permGranted')} grantText={t('set_permGrant')} />
+                <PermRow label={t('set_permUsage')} granted={perms.usage} onGrant={openUsageSettings} grantedText={t('set_permGranted')} grantText={t('set_permGrant')} />
+                <Text style={styles.note}>{t('set_overlayNote')}</Text>
+              </Section>
+            )}
+
+            <Section label={`${overlaySupported ? '04' : '03'} // ${t('set_brain')}`}>
               <CpOption title={brainLabel} sub={t('setup_brainSub')} onPress={() => setSub('brain')} right={<Text style={styles.chev}>{'>'}</Text>} />
             </Section>
 
-            <Section label={`04 // ${t('set_about')}`}>
+            <Section label={`${overlaySupported ? '05' : '04'} // ${t('set_about')}`}>
               <CpBody>{t('set_aboutText', { version: appJson.expo.version })}</CpBody>
               <CpButton small ghost label={t('set_reset')} onPress={confirmReset} style={{ marginTop: 8 }} />
             </Section>
@@ -153,6 +185,15 @@ export function SettingsScreen({ onClose, onReset }: { onClose: () => void; onRe
         )}
       </ScrollView>
     </Screen>
+  )
+}
+
+function PermRow({ label, granted, onGrant, grantedText, grantText }: { label: string; granted: boolean; onGrant: () => void; grantedText: string; grantText: string }): React.JSX.Element {
+  return (
+    <CpFrame tone={granted ? 'idle' : 'warn'} style={styles.perm}>
+      <Text style={styles.permLabel}>{label}</Text>
+      {granted ? <Text style={styles.permOk}>{grantedText}</Text> : <CpButton small label={grantText} onPress={onGrant} />}
+    </CpFrame>
   )
 }
 
@@ -172,5 +213,9 @@ const styles = StyleSheet.create({
   status: { paddingVertical: 12, paddingLeft: 18, paddingRight: 14, gap: 2 },
   statusTitle: { fontFamily: fonts.uiBold, fontSize: 17, letterSpacing: 1, textTransform: 'uppercase' },
   statusSub: { fontFamily: fonts.mono, fontSize: 11, letterSpacing: 1.6 },
-  chev: { fontFamily: fonts.mono, color: cp.red, fontSize: 16 }
+  chev: { fontFamily: fonts.mono, color: cp.red, fontSize: 16 },
+  perm: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, paddingHorizontal: 14 },
+  permLabel: { flex: 1, fontFamily: fonts.uiMedium, fontSize: 15, color: cp.text },
+  permOk: { fontFamily: fonts.mono, fontSize: 11, letterSpacing: 1.4, color: cp.cyan },
+  note: { fontFamily: fonts.uiMedium, fontSize: 13, color: cp.muted, lineHeight: 17 }
 })

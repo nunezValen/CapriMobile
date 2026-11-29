@@ -13,6 +13,14 @@ interface CapriAppsNative {
   setTimer(seconds: number, label: string | null): boolean
   setAlarm(hour: number, minutes: number, label: string | null): boolean
   playFromSearch(query: string, packageName: string): boolean
+  canDrawOverlays(): boolean
+  hasUsageAccess(): boolean
+  openOverlaySettings(): boolean
+  openUsageSettings(): boolean
+  startOverlay(lang: string, name: string, voice: boolean, visible: boolean): boolean
+  stopOverlay(): void
+  setOverlayVisible(visible: boolean): boolean
+  overlaySay(line: string): void
 }
 
 /** Android only. Missing on iOS, on the web and in Expo Go: every call then answers "can't" */
@@ -69,3 +77,26 @@ export function playFromSearch(query: string, packageName: string): boolean {
     return false
   }
 }
+
+// ---------- Capri floating over other apps ----------
+
+const safe = <T>(fn: () => T, fallback: T): T => {
+  try {
+    return fn()
+  } catch {
+    return fallback
+  }
+}
+
+/** Only Android can draw her over other apps */
+export const overlaySupported = !!native
+
+export const canDrawOverlays = (): boolean => safe(() => native?.canDrawOverlays() ?? false, false)
+export const hasUsageAccess = (): boolean => safe(() => native?.hasUsageAccess() ?? false, false)
+export const openOverlaySettings = (): boolean => safe(() => native?.openOverlaySettings() ?? false, false)
+export const openUsageSettings = (): boolean => safe(() => native?.openUsageSettings() ?? false, false)
+export const startOverlay = (lang: string, name: string, voice: boolean, visible: boolean): boolean =>
+  safe(() => native?.startOverlay(lang, name, voice, visible) ?? false, false)
+export const stopOverlay = (): void => safe(() => native?.stopOverlay(), undefined)
+export const setOverlayVisible = (visible: boolean): boolean => safe(() => native?.setOverlayVisible(visible) ?? false, false)
+export const overlaySay = (line: string): void => safe(() => native?.overlaySay(line), undefined)
