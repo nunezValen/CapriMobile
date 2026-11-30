@@ -68,6 +68,8 @@ export type PhoneMessage =
   | { type: 'presence'; where: Presence; lang?: string }
   /** A file from the PC, found by its name: answered with file.data */
   | { type: 'file.get'; id: string; query: string }
+  /** Turn the PC off, restart it, put it to sleep, lock it, or cancel a pending shutdown */
+  | { type: 'power'; id: string; action: PowerAction; lang?: string }
 
 /** What the PC answers or pushes */
 export type PcMessage =
@@ -89,6 +91,8 @@ export type PcMessage =
   | { type: 'screen.frame'; data: string; width: number; height: number }
   /** She moved (the user told her on the PC: "go to my phone") */
   | { type: 'presence'; where: Presence }
+  /** Done (shutdown and restart wait `delay` seconds, so it can still be cancelled) */
+  | { type: 'power.ok'; id: string; action: PowerAction; delay: number }
   /** The file asked for (base64), with where it was found */
   | { type: 'file.data'; id: string; name: string; mime: string; size: number; path: string; data: string }
 
@@ -107,6 +111,8 @@ export type LinkErrorCode =
   | 'too-big'
 
 export type LinkMessage = PhoneMessage | PcMessage
+
+export type PowerAction = 'shutdown' | 'restart' | 'sleep' | 'lock' | 'cancel'
 
 /** Where Capri is: on the phone or on the PC (never both) */
 export type Presence = 'phone' | 'pc'

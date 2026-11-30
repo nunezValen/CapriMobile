@@ -159,15 +159,46 @@ const FILE_WORD = new RegExp(
 )
 const FROM_PC = /(?:^|\s+)(?:de|desde|del|from|on|en)\s+(?:(?:la|mi|el|my|the)\s+)?(?:pc|compu(?:tadora)?|computer|escritorio|desktop)\s*$/iu
 
+// "Send me the post.txt", "send me notes from my desktop": no "file" word, but a file name or the PC
+const SEND_THING = new RegExp(`^${SEND_VERB}${W1}\\s+(?:me\\s+)?(?:(?:el|la|los|las|the|my|mi|ese|esa|that|this)\\s+)?(.+)$`, 'iu')
+const HAS_EXTENSION = /\.[a-z0-9]{2,5}$/i
+
 /** The name of the file asked for, if this is a request for one */
 function fileRequest(raw: string): string | null {
   const m = raw.match(FILE_NAMED) || raw.match(FILE_WORD)
-  if (!m) return null
-  const name = m[1]
+  let name = m ? m[1] : null
+  if (!name) {
+    const t = raw.match(SEND_THING)
+    const thing = t?.[1]?.trim() || ''
+    // Only when it's clearly a file: a name with an extension, or taken "from my PC/desktop"
+    if (thing && (HAS_EXTENSION.test(thing.replace(FROM_PC, '').trim()) || FROM_PC.test(thing))) name = thing
+  }
+  if (!name) return null
+  name = name
     .replace(FROM_PC, '')
     .replace(/^(?:de|del|of|sobre|about)\s+/iu, '')
     .trim()
   return name.length >= 2 ? name : null
+}
+
+// Power: "apagá la compu", "restart my PC", "bloqueá la compu", "cancelá el apagado"
+const PC_NOUN = /(?:pc|compu(?:tadora)?|computer|ordenador|notebook|laptop|desktop)/.source
+const powerRe = (verbs: string): RegExp => new RegExp(`${W0}(?:${verbs})${W1}.{0,25}${W0}${PC_NOUN}${W1}`, 'iu')
+const POWER: [RegExp, 'shutdown' | 'restart' | 'sleep' | 'lock'][] = [
+  [powerRe(/reinici[aá](?:me)?|restart|reboot/.source), 'restart'],
+  [powerRe(/suspend[eé](?:me)?|dorm[ií]|hibern[aá]|put|sleep/.source), 'sleep'],
+  [powerRe(/bloque[aá](?:me)?|lock/.source), 'lock'],
+  [powerRe(/apag[aá](?:me)?|apagar|shut\s*down|turn\s+off|power\s+off/.source), 'shutdown']
+]
+const POWER_CANCEL = new RegExp(`${W0}(?:cancel[aá]|frena|fren[aá]|par[aá]|cancel|stop|abort)${W1}.{0,20}${W0}(?:apagado|reinicio|shutdown|restart|apagar)${W1}`, 'iu')
+
+function powerRequest(raw: string): Action | null {
+  if (POWER_CANCEL.test(raw)) return { do: 'pc_power', action: 'cancel' }
+  for (const [re, action] of POWER) {
+    // "put my PC to sleep" needs "sleep" in it: "put" alone means many things
+    if (re.test(raw) && (action !== 'sleep' || /sleep|dorm|suspend|hibern/i.test(raw))) return { do: 'pc_power', action }
+  }
+  return null
 }
 
 /** A phone command, or a PC task when the user said "on my PC" (with no PC paired she says how to pair one) */
@@ -184,6 +215,8 @@ export function parseCommand(text: string): Action | null {
   // "What's on my screen?", "what am I doing on the PC?": a look at it
   if (ASK_WHAT.test(raw) && !OPEN_VERB.test(raw)) return { do: 'pc_screenshot' }
   if (SHOW_PC.test(raw)) return { do: 'pc_live' }
+  const power = powerRequest(raw)
+  if (power) return power
   const file = fileRequest(raw)
   if (file) return { do: 'pc_file', name: file }
   if (PC_ONLY.test(raw)) return { do: 'pc', task: raw }

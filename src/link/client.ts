@@ -13,6 +13,7 @@ import {
   type PairInvite,
   type PcMessage,
   type PhoneMessage,
+  type PowerAction,
   type Presence
 } from './protocol'
 
@@ -415,6 +416,13 @@ class LinkClient {
     const reply = await this.request({ type: 'speak', id: Crypto.randomUUID(), text, lang }, 30000)
     if (reply.type !== 'speak.audio') throw new LinkError('bad-message')
     return { data: reply.data, mime: reply.mime }
+  }
+
+  /** Turn the PC off, restart it, put it to sleep, lock it, or cancel a pending shutdown */
+  async power(action: PowerAction, lang?: string): Promise<number> {
+    const reply = await this.request({ type: 'power', id: Crypto.randomUUID(), action, lang }, 15000)
+    if (reply.type !== 'power.ok') throw new LinkError('bad-message')
+    return reply.delay
   }
 
   /** A file from the PC, found there by its name (base64) */

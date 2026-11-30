@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react'
-import { Alert, AppState, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { Alert, AppState, BackHandler, Platform, ScrollView, StyleSheet, Text, View } from 'react-native'
 import AsyncStorage from '@react-native-async-storage/async-storage'
-import { canDrawOverlays, hasUsageAccess, openOverlaySettings, openUsageSettings, overlaySupported } from '../../modules/capri-apps'
+import { canDrawOverlays, hasUsageAccess, openOverlaySettings, openUsageSettings, overlaySupported, stopOverlay } from '../../modules/capri-apps'
 import { link, type LinkState } from '../link/client'
 import { getPresence, onPresenceChange, setPresence } from '../store/presence'
 import { checkForUpdate, currentVersion, installUpdate } from '../update/updater'
@@ -52,6 +52,20 @@ export function SettingsScreen({ onClose, onReset }: { onClose: () => void; onRe
       }
     } else if (error && error !== 'no-releases') setUpd(t('upd_error', { error }))
     else setUpd(t('upd_none', { v: currentVersion() }))
+  }
+
+  /** Capri off on the phone: no floating Capri, the PC gets her back, the app closes */
+  const closeCapri = (): void => {
+    stopOverlay()
+    try {
+      // Only the PC is told: opening the app again brings her back here
+      if (link.getState() === 'online') link.setPresence('pc', settings.lang)
+    } catch {}
+    setTimeout(() => {
+      link.stop()
+      if (Platform.OS === 'android') BackHandler.exitApp()
+      else onClose()
+    }, 400)
   }
 
   const saveName = (): void => {
@@ -237,6 +251,11 @@ export function SettingsScreen({ onClose, onReset }: { onClose: () => void; onRe
                 </>
               )}
               <CpButton small ghost label={t('set_reset')} onPress={confirmReset} style={{ marginTop: 8 }} />
+            </Section>
+
+            <Section label={`// ${t('set_close')}`}>
+              <CpBody>{t('set_closeSub')}</CpBody>
+              <CpButton label={t('set_close')} onPress={closeCapri} />
             </Section>
           </>
         )}

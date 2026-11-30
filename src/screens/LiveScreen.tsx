@@ -25,7 +25,7 @@ export function LiveScreen({ onClose }: { onClose: () => void }): React.JSX.Elem
       count = 0
     }, 1000)
     try {
-      link.startScreen(2)
+      link.startScreen(10)
     } catch {}
     return () => {
       off()

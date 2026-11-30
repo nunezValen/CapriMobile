@@ -8,8 +8,8 @@ import { useFonts } from 'expo-font'
 import { Rajdhani_500Medium, Rajdhani_600SemiBold, Rajdhani_700Bold } from '@expo-google-fonts/rajdhani'
 import { ShareTechMono_400Regular } from '@expo-google-fonts/share-tech-mono'
 import { canDrawOverlays, onOverlayLine, overlaySupported, startOverlay, stopOverlay } from './modules/capri-apps'
-import { getPresence, onPresenceChange } from './src/store/presence'
-import { loadVoiceShare, speakLine } from './src/voice/voice'
+import { getPresence, loadPresence, onPresenceChange, setPresence } from './src/store/presence'
+import { loadVoiceShare, saveVoiceShare, speakLine } from './src/voice/voice'
 import { overlayLines } from './src/capri/overlayLines'
 import { link } from './src/link/client'
 import { settingsNow, SettingsProvider, useSettings } from './src/store/settings'
@@ -31,10 +31,25 @@ function Root(): React.JSX.Element {
 
   useEffect(() => {
     void loadVoiceShare()
-    link
-      .init()
+    // Where she lives is known before anything shows, and every connection keeps the PC in step
+    const offWelcome = link.onWelcome((w) => {
+      void saveVoiceShare(w.voice)
+      // The phone says where she is: with the app open she's here unless she was sent to the PC
+      if (w.presence !== getPresence()) {
+        try {
+          link.setPresence(getPresence(), settingsNow().lang)
+        } catch {}
+      }
+    })
+    const offPresence = link.onPresence((where) => setPresence(where))
+    void loadPresence()
+      .then(() => link.init())
       .catch(() => undefined)
       .finally(() => setLinkReady(true))
+    return () => {
+      offWelcome()
+      offPresence()
+    }
   }, [])
 
   const ready = loaded && linkReady

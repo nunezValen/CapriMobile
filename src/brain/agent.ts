@@ -23,7 +23,7 @@ function systemPrompt(replyLang: Lang): string {
 
 LANGUAGE: always answer in the same language as the user's latest message, whatever language it is. Their latest message looks like ${LANG_ENGLISH[replyLang]}.
 
-Right now you live in your partner's phone (${Platform.OS === 'ios' ? 'iPhone' : 'Android'}).${s.name ? ` Your partner's name is ${s.name}.` : ''} Local time: ${now.toLocaleString()}.
+Right now you live in your partner's phone (${Platform.OS === 'ios' ? 'iPhone' : 'Android'}).${s.name ? ` You are talking with ${s.name} right now (that's "you" in your answers).` : ''} Local time: ${now.toLocaleString()}.
 ${
   paired
     ? `You can also jump to their computer "${pc}", where Capri Desktop runs with all your desktop powers (open programs, music on the PC, files, games, Minecraft, coding...). Use "pc" for anything that has to happen on the computer: you glitch out of the phone, do it there and come back. You live in one place at a time: "go_pc" moves you to the computer to stay, "go_phone" brings you back. "pc_screenshot" sends them a screenshot of the computer, "pc_live" shows them the computer's screen live. You CAN see their computer's screen this way: when they ask what's on it, to see it or to watch it, use one of those, never say you can't. "pc_file" finds a file on the computer by its name and sends it to the phone; never say a file was sent without it.`
@@ -50,11 +50,13 @@ Answer ONLY with one JSON object, no markdown:
 {"do":"go_phone"}
 {"do":"pc_screenshot"}
 {"do":"pc_live"}
-{"do":"pc_file","name":"<the file's name as they said it>"}`
+{"do":"pc_file","name":"<the file's name as they said it>"}
+{"do":"pc_power","action":"shutdown|restart|sleep|lock|cancel"}`
       : ''
   }
 Only use an action when they ask for it. In "say", talk as if it's happening (it will be done right after).
-HONESTY: you can only do what the actions above do. If they ask for something none of them can do (read their messages, see the phone's screen, edit a file, buy something...), say plainly that you can't do that yet and, if it helps, what you can do instead. Never claim you did, sent, opened or saw something unless an action in this same answer does it, and never make up results, file contents or what is on a screen.`
+HONESTY: you can only do what the actions above do. If they ask for something none of them can do (read their messages, see the phone's screen, edit a file, buy something...), say plainly that you can't do that yet and, if it helps, what you can do instead. Never claim you did, sent, opened or saw something unless an action in this same answer does it, and never make up results, file contents or what is on a screen.
+VOICE: you are Capri and you talk directly to your partner: say "I" for yourself and "you" for them. Never talk about Capri or about them in the third person, and never tell them to ask someone else.`
 }
 
 export type Mood = 'talking' | 'happy' | 'curious' | 'sleep'
@@ -217,6 +219,19 @@ async function runSpecial(action: Action, lang: Lang, hooks: AgentHooks): Promis
       return screenshot(lang)
     case 'pc_file':
       return fetchFile(String(action.name || '').trim(), lang, hooks)
+    case 'pc_power': {
+      const offline = await ensureOnline(lang)
+      if (offline) return offline
+      const act = action.action
+      if (!['shutdown', 'restart', 'sleep', 'lock', 'cancel'].includes(act)) return null
+      try {
+        const delay = await link.power(act, lang)
+        const key = ({ shutdown: 'pow_shutdown', restart: 'pow_restart', sleep: 'pow_sleep', lock: 'pow_lock', cancel: 'pow_cancel' } as const)[act]
+        return { say: tr(lang, key, { pc, s: delay }), mood: act === 'cancel' ? 'happy' : 'curious', lang }
+      } catch (err) {
+        return { say: tr(lang, 'pow_fail', { pc, error: err instanceof Error ? err.message : String(err) }), mood: 'curious', lang }
+      }
+    }
     case 'pc_live': {
       const offline = await ensureOnline(lang)
       if (offline) return offline

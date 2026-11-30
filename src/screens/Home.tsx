@@ -71,8 +71,17 @@ export function Home({ onSettings }: { onSettings: () => void }): React.JSX.Elem
   const phaseRef = useRef<CapriPhase>('here')
   useEffect(() => {
     if (presence === 'pc' && phaseRef.current === 'here') void glitchOut()
-    if (presence === 'phone' && phaseRef.current === 'gone') void glitchIn()
+    if (presence === 'phone' && phaseRef.current === 'gone') {
+      void glitchIn().then(() => sayLine(tr(settings.lang, 'pres_cameFromPc', { pc: link.pcName || 'PC' }), 'happy'))
+    }
   }, [presence])
+  // Opened while she lives on the PC: no Capri on the phone, the "she's on the PC" panel instead
+  useEffect(() => {
+    if (getPresence() === 'pc') {
+      phaseRef.current = 'gone'
+      setPhase('gone')
+    }
+  }, [])
 
   const history = useRef<ChatTurn[]>([])
   const nextId = useRef(1)
@@ -179,19 +188,6 @@ export function Home({ onSettings }: { onSettings: () => void }): React.JSX.Elem
 
   // Capri Desktop knows where she is; it says so on every connection and when she's moved from the PC
   useEffect(() => {
-    const offWelcome = link.onWelcome((w) => {
-      void saveVoiceShare(w.voice)
-      if (!w.presence || w.presence === getPresence()) return
-      setPresence(w.presence)
-      if (w.presence === 'pc') void glitchOut()
-      else void glitchIn()
-    })
-    const offPresence = link.onPresence((where) => {
-      if (where === getPresence()) return
-      setPresence(where)
-      if (where === 'pc') void glitchOut()
-      else void glitchIn().then(() => sayLine(tr(settings.lang, 'pres_cameFromPc', { pc: link.pcName || 'PC' }), 'happy'))
-    })
     // The PC went away while she lived there: she comes back to the phone
     let lostTimer: ReturnType<typeof setTimeout> | null = null
     const offState = link.onState((st) => {
@@ -208,8 +204,6 @@ export function Home({ onSettings }: { onSettings: () => void }): React.JSX.Elem
       )
     })
     return () => {
-      offWelcome()
-      offPresence()
       offState()
       if (lostTimer) clearTimeout(lostTimer)
     }
