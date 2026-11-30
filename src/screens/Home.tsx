@@ -14,6 +14,7 @@ import { tr, useT, type Lang, type MessageKey } from '../i18n'
 import { Image } from 'expo-image'
 import { LiveScreen } from './LiveScreen'
 import { saveVoiceShare } from '../voice/voice'
+import { openFile, sizeLabel, type SavedFile } from '../files/received'
 import { cp, fonts } from '../theme'
 import { CpFrame, CpInput, CpLabel } from '../ui/Cp'
 import { Screen } from '../ui/Screen'
@@ -25,6 +26,8 @@ interface LogLine {
   who: 'me' | 'her'
   text: string
   image?: { uri: string; width: number; height: number }
+  /** A file she brought from the PC */
+  file?: SavedFile
 }
 
 const GREETED_ITEM = 'capri.greeted'
@@ -87,9 +90,9 @@ export function Home({ onSettings }: { onSettings: () => void }): React.JSX.Elem
   const capriSize = Math.min(width * 0.5, 220)
   const nameVar = settings.name ? `, ${settings.name}` : ''
 
-  const addLog = (who: LogLine['who'], line: string, image?: LogLine['image']): void => {
-    if (!line && !image) return
-    setLog((l) => [...l, { id: nextId.current++, who, text: line, image }].slice(-MAX_LOG))
+  const addLog = (who: LogLine['who'], line: string, image?: LogLine['image'], file?: SavedFile): void => {
+    if (!line && !image && !file) return
+    setLog((l) => [...l, { id: nextId.current++, who, text: line, image, file }].slice(-MAX_LOG))
   }
 
   /** She says a line: bubble, log, voice; she talks while the voice plays. Resolves when it's said */
@@ -280,6 +283,7 @@ export function Home({ onSettings }: { onSettings: () => void }): React.JSX.Elem
       // Unless she lives on the PC now, she ends up on the phone
       if (getPresence() === 'phone') setPhase((p) => (p === 'here' ? p : 'arriving'))
       if (reply.image) addLog('her', '', { uri: `data:image/jpeg;base64,${reply.image.data}`, width: reply.image.width, height: reply.image.height })
+      if (reply.file) addLog('her', '', undefined, reply.file)
       void sayLine(reply.say, reply.mood === 'sleep' ? 'sleep' : reply.mood === 'happy' ? 'happy' : reply.mood === 'curious' ? 'curious' : 'standing', reply.lang)
     } finally {
       setBusy(false)
@@ -337,7 +341,24 @@ export function Home({ onSettings }: { onSettings: () => void }): React.JSX.Elem
           <View key={l.id} style={[styles.row, l.who === 'me' ? styles.rowMe : styles.rowHer]}>
             <CpFrame tone={l.who === 'me' ? 'user' : 'active'} cut={9} style={[styles.msg, l.image && styles.msgImage]}>
               <CpLabel style={{ color: l.who === 'me' ? cp.cyan : cp.redDim }}>{l.who === 'me' ? '// you' : '// capri'}</CpLabel>
-              {l.image ? (
+              {l.file ? (
+                <Pressable
+                  onPress={() =>
+                    void openFile(l.file as SavedFile).then((ok) => {
+                      if (!ok) void sayLine(t('file_openFail'), 'curious')
+                    })
+                  }
+                  style={({ pressed }) => [styles.fileRow, { opacity: pressed ? 0.7 : 1 }]}
+                >
+                  <FileIcon />
+                  <View style={{ flexShrink: 1 }}>
+                    <Text style={styles.fileName} numberOfLines={2}>
+                      {l.file.name}
+                    </Text>
+                    <Text style={styles.fileMeta}>{sizeLabel(l.file.size)}</Text>
+                  </View>
+                </Pressable>
+              ) : l.image ? (
                 <Pressable onPress={() => setViewing(l.image)}>
                   <Image source={{ uri: l.image.uri }} style={[styles.shot, { aspectRatio: l.image.width / Math.max(1, l.image.height) }]} contentFit="contain" />
                 </Pressable>
@@ -527,6 +548,17 @@ function SendIcon(): React.JSX.Element {
   )
 }
 
+function FileIcon(): React.JSX.Element {
+  return (
+    <View>
+      <Svg width={28} height={32} viewBox="0 0 24 28">
+        <Path d="M3 1h12l6 6v20H3z" stroke={cp.red} strokeWidth={1.6} fill="none" />
+        <Path d="M15 1v6h6M7 14h10M7 18h10M7 22h6" stroke={cp.red} strokeWidth={1.6} fill="none" />
+      </Svg>
+    </View>
+  )
+}
+
 function GearIcon(): React.JSX.Element {
   return (
     <Svg width={22} height={22} viewBox="0 0 24 24">
@@ -558,6 +590,9 @@ const styles = StyleSheet.create({
   msgImage: { width: '100%' },
   msgText: { fontFamily: fonts.ui, fontSize: 16, lineHeight: 21, color: cp.text },
   msgTextMe: { color: '#d7fbff' },
+  fileRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 4 },
+  fileName: { fontFamily: fonts.uiBold, fontSize: 15, color: cp.text },
+  fileMeta: { fontFamily: fonts.mono, fontSize: 11, color: cp.muted, marginTop: 2 },
   tip: { fontFamily: fonts.mono, fontSize: 12, color: cp.redDim, letterSpacing: 0.6, textAlign: 'center', marginTop: 4 },
   logLine: { fontFamily: fonts.uiMedium, fontSize: 15, lineHeight: 19 },
   logMe: { color: cp.muted },

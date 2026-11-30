@@ -66,6 +66,8 @@ export type PhoneMessage =
   | { type: 'screen.stop' }
   /** Where Capri is now: she lives in one place at a time and moves when asked */
   | { type: 'presence'; where: Presence; lang?: string }
+  /** A file from the PC, found by its name: answered with file.data */
+  | { type: 'file.get'; id: string; query: string }
 
 /** What the PC answers or pushes */
 export type PcMessage =
@@ -87,6 +89,8 @@ export type PcMessage =
   | { type: 'screen.frame'; data: string; width: number; height: number }
   /** She moved (the user told her on the PC: "go to my phone") */
   | { type: 'presence'; where: Presence }
+  /** The file asked for (base64), with where it was found */
+  | { type: 'file.data'; id: string; name: string; mime: string; size: number; path: string; data: string }
 
 export type LinkErrorCode =
   | 'not-paired'
@@ -99,6 +103,8 @@ export type LinkErrorCode =
   | 'version'
   | 'voice'
   | 'screen'
+  | 'not-found'
+  | 'too-big'
 
 export type LinkMessage = PhoneMessage | PcMessage
 

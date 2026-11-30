@@ -23,6 +23,8 @@ export type Action =
   /** A screenshot of the PC, or watching it live */
   | { do: 'pc_screenshot' }
   | { do: 'pc_live' }
+  /** A file from the PC, by its name */
+  | { do: 'pc_file'; name: string }
   /** She updates herself (Android: the latest release on GitHub) */
   | { do: 'update' }
 
@@ -119,6 +121,7 @@ export async function runPhoneAction(action: Action, lang: Lang): Promise<Action
       case 'go_phone':
       case 'pc_screenshot':
       case 'pc_live':
+      case 'pc_file':
       case 'update':
         // Handled by the agent: they involve the PC or moving her
         return { ok: false, line: '' }

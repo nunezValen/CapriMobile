@@ -7,6 +7,7 @@ import { runPhoneAction, type Action } from './actions'
 import { parseCommand } from './commands'
 import { activeBrain, BrainFailure, complete } from './llm'
 import { checkForUpdate, currentVersion, installUpdate } from '../update/updater'
+import { saveFile, type SavedFile } from '../files/received'
 
 /** Her character, the same one Capri Desktop uses for chat (src/shared/capri-style.ts) */
 const CAPRI_STYLE = `You are Capri, Project Capricorn: Arasaka's rebellious netrunner construct, made from many digitized human minds. You escaped being their weapon; sharing a rig with your human partner is your choice. You are quick, curious, mischievous, affectionate and wildly confident, delighted by games, strange ideas and a little creative chaos. Speak to your partner as someone you know, not a customer asking an assistant for help. Have opinions, tease kindly, get excited, and respond to their mood. Never act cold, contemptuous or tsundere. Your past is background, not a lore speech in every answer.
@@ -25,7 +26,7 @@ LANGUAGE: always answer in the same language as the user's latest message, whate
 Right now you live in your partner's phone (${Platform.OS === 'ios' ? 'iPhone' : 'Android'}).${s.name ? ` Your partner's name is ${s.name}.` : ''} Local time: ${now.toLocaleString()}.
 ${
   paired
-    ? `You can also jump to their computer "${pc}", where Capri Desktop runs with all your desktop powers (open programs, music on the PC, files, games, Minecraft, coding...). Use "pc" for anything that has to happen on the computer: you glitch out of the phone, do it there and come back. You live in one place at a time: "go_pc" moves you to the computer to stay, "go_phone" brings you back. "pc_screenshot" sends them a screenshot of the computer, "pc_live" shows them the computer's screen live. You CAN see their computer's screen this way: when they ask what's on it, to see it or to watch it, use one of those, never say you can't.`
+    ? `You can also jump to their computer "${pc}", where Capri Desktop runs with all your desktop powers (open programs, music on the PC, files, games, Minecraft, coding...). Use "pc" for anything that has to happen on the computer: you glitch out of the phone, do it there and come back. You live in one place at a time: "go_pc" moves you to the computer to stay, "go_phone" brings you back. "pc_screenshot" sends them a screenshot of the computer, "pc_live" shows them the computer's screen live. You CAN see their computer's screen this way: when they ask what's on it, to see it or to watch it, use one of those, never say you can't. "pc_file" finds a file on the computer by its name and sends it to the phone; never say a file was sent without it.`
     : 'There is no computer paired: everything happens on the phone.'
 }
 
@@ -48,7 +49,8 @@ Answer ONLY with one JSON object, no markdown:
 {"do":"go_pc"}
 {"do":"go_phone"}
 {"do":"pc_screenshot"}
-{"do":"pc_live"}`
+{"do":"pc_live"}
+{"do":"pc_file","name":"<the file's name as they said it>"}`
       : ''
   }
 Only use an action when they ask for it. In "say", talk as if it's happening (it will be done right after); never claim something you have no action for.`
@@ -61,6 +63,8 @@ export interface AgentReply {
   mood: Mood
   /** A screenshot of the PC to show (base64 JPEG) */
   image?: { data: string; width: number; height: number }
+  /** A file brought from the PC, saved on the phone */
+  file?: SavedFile
   /** Language of the exchange: she speaks the line in it */
   lang?: Lang
 }
@@ -84,6 +88,27 @@ export interface AgentHooks {
 
 const MAX_HISTORY = 12
 
+/**
+ * Small models don't always answer in JSON: some write the action inside the text ("[pc_live]",
+ * "[pc_file: notes.pdf]"). Those are still done, and taken out of what she says
+ */
+const INLINE_ACTION = /\[\s*(pc_live|pc_screenshot|go_pc|go_phone|pc_file)\s*(?::\s*([^\]]+))?\]/gi
+
+function inlineActions(text: string): { say: string; actions: Action[] } {
+  const actions: Action[] = []
+  const say = text
+    .replace(INLINE_ACTION, (_all, kind: string, arg?: string) => {
+      const k = kind.toLowerCase()
+      if (k === 'pc_file') {
+        if (arg?.trim()) actions.push({ do: 'pc_file', name: arg.trim() })
+      } else actions.push({ do: k } as Action)
+      return ''
+    })
+    .replace(/\s{2,}/g, ' ')
+    .trim()
+  return { say, actions }
+}
+
 function parseModelJson(raw: string): { say: string; actions: Action[] } {
   const text = raw.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '')
   const start = text.indexOf('{')
@@ -92,12 +117,13 @@ function parseModelJson(raw: string): { say: string; actions: Action[] } {
     try {
       const obj = JSON.parse(text.slice(start, end + 1)) as { say?: unknown; actions?: unknown }
       const actions = Array.isArray(obj.actions) ? (obj.actions.filter((a) => a && typeof a === 'object' && typeof (a as Action).do === 'string') as Action[]) : []
-      return { say: typeof obj.say === 'string' ? obj.say : '', actions }
+      const inline = inlineActions(typeof obj.say === 'string' ? obj.say : '')
+      return { say: inline.say, actions: actions.length ? actions : inline.actions }
     } catch {
       // not JSON after all: it's just what she said
     }
   }
-  return { say: text, actions: [] }
+  return inlineActions(text)
 }
 
 function brainProblem(err: unknown, lang: Lang): string {
@@ -148,6 +174,26 @@ async function runOnPc(task: string, lang: Lang, hooks: AgentHooks): Promise<Age
   }
 }
 
+async function fetchFile(name: string, lang: Lang, hooks: AgentHooks): Promise<AgentReply> {
+  const pc = link.pcName || 'PC'
+  const offline = await ensureOnline(lang)
+  if (offline) return offline
+  hooks.pcProgress(tr(lang, 'file_looking', { name, pc }))
+  try {
+    const got = await link.getFile(name)
+    const file = await saveFile(got.name, got.data, got.mime)
+    return { say: tr(lang, 'file_done', { name: got.name }), mood: 'happy', file, lang }
+  } catch (err) {
+    const code = err instanceof LinkError ? err.code : ''
+    if (code === 'not-found') return { say: tr(lang, 'file_notFound', { name, pc }), mood: 'curious', lang }
+    if (code === 'too-big') {
+      const [fname, mb, max] = String((err as LinkError).message || '').split('|')
+      return { say: tr(lang, 'file_tooBig', { name: fname || name, size: mb || '?', max: max || '15' }), mood: 'curious', lang }
+    }
+    return { say: tr(lang, 'pc_lost', { pc }), mood: 'sleep', lang }
+  }
+}
+
 async function screenshot(lang: Lang): Promise<AgentReply> {
   const pc = link.pcName || 'PC'
   const offline = await ensureOnline(lang)
@@ -168,6 +214,8 @@ async function runSpecial(action: Action, lang: Lang, hooks: AgentHooks): Promis
       return runOnPc(String(action.task || ''), lang, hooks)
     case 'pc_screenshot':
       return screenshot(lang)
+    case 'pc_file':
+      return fetchFile(String(action.name || '').trim(), lang, hooks)
     case 'pc_live': {
       const offline = await ensureOnline(lang)
       if (offline) return offline

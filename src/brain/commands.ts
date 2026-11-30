@@ -144,6 +144,31 @@ const OPEN_VERB = words(/abr[ií]\w*|open|pon[eé]\w*|play/.source)
 const UPDATE = /^(?:actualiz[aá]te|actualizate|update(?:\s+(?:yourself|capri))?|busc[aá]\s+actualizaciones|check\s+for\s+updates|hay\s+(?:una\s+)?(?:actualizaci[oó]n|versi[oó]n\s+nueva))$/i
 /** Things that only make sense on the PC even when the user didn't say "on my PC" */
 const PC_ONLY = words(/minecraft|fortnite|valorant|league\s+of\s+legends|steam|cyberpunk/.source)
+/** "Show me my PC", "can you show me my computer", "mostrame la compu": the whole request is that */
+const SHOW_PC = new RegExp(
+  `^(?:(?:can|could)\\s+you\\s+|pod[eé]s\\s+|me\\s+)?${/(?:mostr[aá]me|muestrame|mostrame|mostrar|show(?:\s+me)?|let\s+me\s+see|quiero\s+ver|ver|see|mir[aá])/.source}\\s+(?:me\\s+)?(?:(?:my|mi|la|el|the|tu|your)\\s+)?(?:pc|compu(?:tadora)?|computer|ordenador)$`,
+  'iu'
+)
+
+// "Send me the file called X", "mandame el archivo X", "pasame el pdf de X"
+const SEND_VERB = /(?:mand[aá]|pas[aá]|envi[aá]|tra[eé]|send|give|share|get|bring)(?:me|melo|mela|nos)?/.source
+const FILE_NAMED = new RegExp(`${W0}${SEND_VERB}${W1}.*?${W0}(?:que\\s+se\\s+llama|llamad[oa]|called|named|de\\s+nombre)${W1}\\s+["“']?(.+?)["”']?$`, 'iu')
+const FILE_WORD = new RegExp(
+  `${W0}${SEND_VERB}${W1}\\s+(?:me\\s+)?(?:(?:el|la|los|las|un|una|the|my|mi|ese|esa|that|this|a)\\s+)?(?:archivo|file|documento|document|pdf|foto|photo|imagen|image|video)\\s+["“']?(.+?)["”']?$`,
+  'iu'
+)
+const FROM_PC = /(?:^|\s+)(?:de|desde|del|from|on|en)\s+(?:(?:la|mi|el|my|the)\s+)?(?:pc|compu(?:tadora)?|computer|escritorio|desktop)\s*$/iu
+
+/** The name of the file asked for, if this is a request for one */
+function fileRequest(raw: string): string | null {
+  const m = raw.match(FILE_NAMED) || raw.match(FILE_WORD)
+  if (!m) return null
+  const name = m[1]
+    .replace(FROM_PC, '')
+    .replace(/^(?:de|del|of|sobre|about)\s+/iu, '')
+    .trim()
+  return name.length >= 2 ? name : null
+}
 
 /** A phone command, or a PC task when the user said "on my PC" (with no PC paired she says how to pair one) */
 export function parseCommand(text: string): Action | null {
@@ -158,6 +183,9 @@ export function parseCommand(text: string): Action | null {
   if (SHOW.test(raw) && SCREEN_ONLY.test(raw)) return { do: 'pc_live' }
   // "What's on my screen?", "what am I doing on the PC?": a look at it
   if (ASK_WHAT.test(raw) && !OPEN_VERB.test(raw)) return { do: 'pc_screenshot' }
+  if (SHOW_PC.test(raw)) return { do: 'pc_live' }
+  const file = fileRequest(raw)
+  if (file) return { do: 'pc_file', name: file }
   if (PC_ONLY.test(raw)) return { do: 'pc', task: raw }
   if (PC_PHRASE.test(raw)) {
     const task = clean(raw.replace(PC_PHRASE, ' ').replace(/\s{2,}/g, ' '))

@@ -417,6 +417,13 @@ class LinkClient {
     return { data: reply.data, mime: reply.mime }
   }
 
+  /** A file from the PC, found there by its name (base64) */
+  async getFile(query: string): Promise<{ name: string; mime: string; size: number; data: string }> {
+    const reply = await this.request({ type: 'file.get', id: Crypto.randomUUID(), query }, 90000)
+    if (reply.type !== 'file.data') throw new LinkError('bad-message')
+    return { name: reply.name, mime: reply.mime, size: reply.size, data: reply.data }
+  }
+
   /** A screenshot of the PC (base64 JPEG) */
   async screenshot(): Promise<{ data: string; width: number; height: number }> {
     const reply = await this.request({ type: 'screenshot', id: Crypto.randomUUID() }, 20000)
