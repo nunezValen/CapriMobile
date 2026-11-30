@@ -2,7 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useS
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import * as SecureStore from '../lib/secureStore'
 import { getLocales } from 'expo-localization'
-import { isLang, type Lang } from '../i18n'
+import { isLang, type Lang } from '../langs'
 
 /** Where her thinking happens when the phone talks to her */
 export type BrainMode = 'pc' | 'cloud' | 'local' | 'none'

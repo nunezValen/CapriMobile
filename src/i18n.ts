@@ -9,8 +9,8 @@ import { ru } from './locales/ru'
 import { zh } from './locales/zh'
 
 /** The same languages as Capri Desktop */
-export const LANGS = ['en', 'es', 'pt', 'fr', 'de', 'it', 'ja', 'ko', 'ru', 'zh'] as const
-export type Lang = (typeof LANGS)[number]
+import { isLang, LANGS, type Lang } from './langs'
+export { isLang, LANGS, type Lang }
 
 export const LANG_NAMES: Record<Lang, string> = {
   en: 'English',
@@ -53,7 +53,6 @@ export const LANG_ENGLISH: Record<Lang, string> = {
   zh: 'Chinese'
 }
 
-export const isLang = (x: unknown): x is Lang => typeof x === 'string' && (LANGS as readonly string[]).includes(x)
 
 /**
  * The language a short text is written in (scripts first, then telltale words), or the fallback.
