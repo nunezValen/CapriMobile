@@ -52,6 +52,11 @@ export type PhoneMessage =
   | { type: 'pair'; code: string; deviceName: string; platform: string }
   /** Run a completion on the PC's brain (Ollama or her cloud model). The phone sends the whole prompt */
   | { type: 'chat'; id: string; messages: ChatTurn[]; json?: boolean }
+  /**
+   * Something said to her that the phone doesn't handle itself, for Capri Desktop's own agent (all its
+   * commands and tools, or a chat answer) without her moving: answered with ask.reply
+   */
+  | { type: 'ask'; id: string; text: string; lang: string }
   /** Capri jumps to the PC and does this there with all her desktop tools, then comes back */
   | { type: 'task'; id: string; text: string; lang: string }
   | { type: 'ping' }
@@ -91,6 +96,8 @@ export type PcMessage =
   | { type: 'screen.frame'; data: string; width: number; height: number }
   /** She moved (the user told her on the PC: "go to my phone") */
   | { type: 'presence'; where: Presence }
+  /** What Capri Desktop's agent answered; `acted` when it ran a command or a tool on the PC */
+  | { type: 'ask.reply'; id: string; text: string; acted: boolean }
   /** Done (shutdown and restart wait `delay` seconds, so it can still be cancelled) */
   | { type: 'power.ok'; id: string; action: PowerAction; delay: number }
   /** The file asked for (base64), with where it was found */

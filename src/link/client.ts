@@ -418,6 +418,13 @@ class LinkClient {
     return { data: reply.data, mime: reply.mime }
   }
 
+  /** For Capri Desktop's own agent (its commands, or a chat answer), without her moving */
+  async ask(text: string, lang: string): Promise<{ text: string; acted: boolean }> {
+    const reply = await this.request({ type: 'ask', id: Crypto.randomUUID(), text, lang }, TASK_TIMEOUT_MS)
+    if (reply.type !== 'ask.reply') throw new LinkError('bad-message')
+    return { text: reply.text, acted: reply.acted }
+  }
+
   /** Turn the PC off, restart it, put it to sleep, lock it, or cancel a pending shutdown */
   async power(action: PowerAction, lang?: string): Promise<number> {
     const reply = await this.request({ type: 'power', id: Crypto.randomUUID(), action, lang }, 15000)

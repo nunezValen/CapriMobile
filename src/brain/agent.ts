@@ -4,6 +4,7 @@ import type { ChatTurn, Presence } from '../link/protocol'
 import { settingsNow } from '../store/settings'
 import { detectLang, LANG_ENGLISH, tr, type Lang } from '../i18n'
 import { runPhoneAction, type Action } from './actions'
+import { openApp } from './apps'
 import { parseCommand } from './commands'
 import { activeBrain, BrainFailure, complete } from './llm'
 import { checkForUpdate, currentVersion, installUpdate } from '../update/updater'
@@ -219,6 +220,21 @@ async function runSpecial(action: Action, lang: Lang, hooks: AgentHooks): Promis
       return screenshot(lang)
     case 'pc_file':
       return fetchFile(String(action.name || '').trim(), lang, hooks)
+    case 'pc_ask': {
+      const offline = await ensureOnline(lang)
+      if (offline) return offline
+      // Living on the PC already: the usual way there
+      if (hooks.presence() === 'pc') return runOnPc(action.text, lang, hooks)
+      try {
+        const reply = await link.ask(action.text, lang)
+        return { say: reply.text || tr(lang, 'pc_doneThere', { pc }), mood: reply.acted ? 'happy' : 'talking', lang }
+      } catch (err) {
+        const code = err instanceof LinkError ? err.code : ''
+        if (code === 'busy') return { say: tr(lang, 'pc_busy', { pc }), mood: 'curious', lang }
+        if (code === 'timeout') return { say: tr(lang, 'pc_timeout', { pc }), mood: 'curious', lang }
+        return { say: tr(lang, 'pc_lost', { pc }), mood: 'sleep', lang }
+      }
+    }
     case 'pc_power': {
       const offline = await ensureOnline(lang)
       if (offline) return offline
@@ -296,10 +312,29 @@ export async function handleUserText(text: string, history: ChatTurn[], hooks: A
     if (special) return special
     // She lives on the PC right now: what's asked happens there
     if (hooks.presence() === 'pc') return runOnPc(text, lang, hooks)
+    // "Open X": on the phone if it's installed here, otherwise on the PC (not its web page)
+    if (command.do === 'open_app' && link.getState() === 'online') {
+      const opened = await openApp(command.app, { phoneOnly: true })
+      if (opened.ok) return { say: tr(lang, 'act_appOpened', { app: opened.name }), mood: 'happy', lang }
+      return runOnPc(text, lang, hooks)
+    }
     const res = await runPhoneAction(command, lang)
     return { say: res.line, mood: res.ok ? 'happy' : 'curious', lang }
   }
   if (hooks.presence() === 'pc') return runOnPc(text, lang, hooks)
+
+  // Thinking with the PC's brain and the PC is on: Capri Desktop's own agent takes it, with every
+  // command it knows (games, apps, memory, macros...) or a chat answer, and she doesn't move
+  if (activeBrain() === 'pc' && link.getState() === 'online') {
+    try {
+      const reply = await link.ask(text, lang)
+      if (reply.text) return { say: reply.text, mood: reply.acted ? 'happy' : 'talking', lang }
+    } catch (err) {
+      const code = err instanceof LinkError ? err.code : ''
+      if (code === 'busy') return { say: tr(lang, 'pc_busy', { pc: link.pcName || 'PC' }), mood: 'curious', lang }
+      // Anything else: the phone's own way below
+    }
+  }
 
   if (activeBrain() === 'none') return { say: tr(lang, 'brain_none'), mood: 'sleep', lang }
 

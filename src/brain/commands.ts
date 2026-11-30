@@ -143,7 +143,9 @@ const OPEN_VERB = words(/abr[ií]\w*|open|pon[eé]\w*|play/.source)
 /** "Update yourself" */
 const UPDATE = /^(?:actualiz[aá]te|actualizate|update(?:\s+(?:yourself|capri))?|busc[aá]\s+actualizaciones|check\s+for\s+updates|hay\s+(?:una\s+)?(?:actualizaci[oó]n|versi[oó]n\s+nueva))$/i
 /** Things that only make sense on the PC even when the user didn't say "on my PC" */
-const PC_ONLY = words(/minecraft|fortnite|valorant|league\s+of\s+legends|steam|cyberpunk/.source)
+const PC_ONLY = words(
+  /minecraft|fortnite|valorant|league\s+of\s+legends|league|lol|steam|cyberpunk|champ\s*select|selecci[oó]n\s+de\s+campe[oó]n|campe[oó]n|champion|pickea(?:me)?|pickeá|piquea|pick|banea(?:me)?|baneá|ban|auto\s*accept|auto\s*aceptar|acept[aá]\s+(?:la\s+)?partida|busc[aá]\s+(?:una\s+)?partida|find\s+a\s+match|queue\s+up/.source
+)
 /** "Show me my PC", "can you show me my computer", "mostrame la compu": the whole request is that */
 const SHOW_PC = new RegExp(
   `^(?:(?:can|could)\\s+you\\s+|pod[eé]s\\s+|me\\s+)?${/(?:mostr[aá]me|muestrame|mostrame|mostrar|show(?:\s+me)?|let\s+me\s+see|quiero\s+ver|ver|see|mir[aá])/.source}\\s+(?:me\\s+)?(?:(?:my|mi|la|el|the|tu|your)\\s+)?(?:pc|compu(?:tadora)?|computer|ordenador)$`,
@@ -219,7 +221,8 @@ export function parseCommand(text: string): Action | null {
   if (power) return power
   const file = fileRequest(raw)
   if (file) return { do: 'pc_file', name: file }
-  if (PC_ONLY.test(raw)) return { do: 'pc', task: raw }
+  // Game controls and PC-only things: straight to her desktop agent, quick, without a visit
+  if (PC_ONLY.test(raw)) return { do: 'pc_ask', text: raw }
   if (PC_PHRASE.test(raw)) {
     const task = clean(raw.replace(PC_PHRASE, ' ').replace(/\s{2,}/g, ' '))
     return task ? { do: 'pc', task } : null

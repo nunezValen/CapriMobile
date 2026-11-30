@@ -115,7 +115,8 @@ export interface OpenResult {
   web?: boolean
 }
 
-export async function openApp(query: string): Promise<OpenResult> {
+/** `phoneOnly`: no web page as a fallback (the PC can open it instead) */
+export async function openApp(query: string, opts: { phoneOnly?: boolean } = {}): Promise<OpenResult> {
   const known = findKnownApp(query)
   if (Platform.OS === 'android') {
     if (known?.android && openAndroidApp(known.android)) return { ok: true, name: known.name }
@@ -131,7 +132,7 @@ export async function openApp(query: string): Promise<OpenResult> {
       }
     } catch {}
   }
-  if (known?.web) {
+  if (known?.web && !opts.phoneOnly) {
     await Linking.openURL(known.web)
     return { ok: true, name: known.name, web: true }
   }

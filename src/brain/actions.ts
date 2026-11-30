@@ -25,6 +25,8 @@ export type Action =
   | { do: 'pc_live' }
   /** A file from the PC, by its name */
   | { do: 'pc_file'; name: string }
+  /** For Capri Desktop's agent directly (game controls, PC commands), without her moving */
+  | { do: 'pc_ask'; text: string }
   /** Turn the PC off, restart it, sleep, lock, or cancel a shutdown */
   | { do: 'pc_power'; action: 'shutdown' | 'restart' | 'sleep' | 'lock' | 'cancel' }
   /** She updates herself (Android: the latest release on GitHub) */
@@ -124,6 +126,7 @@ export async function runPhoneAction(action: Action, lang: Lang): Promise<Action
       case 'pc_screenshot':
       case 'pc_live':
       case 'pc_file':
+      case 'pc_ask':
       case 'pc_power':
       case 'update':
         // Handled by the agent: they involve the PC or moving her
