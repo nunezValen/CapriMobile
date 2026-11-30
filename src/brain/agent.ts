@@ -53,7 +53,8 @@ Answer ONLY with one JSON object, no markdown:
 {"do":"pc_file","name":"<the file's name as they said it>"}`
       : ''
   }
-Only use an action when they ask for it. In "say", talk as if it's happening (it will be done right after); never claim something you have no action for.`
+Only use an action when they ask for it. In "say", talk as if it's happening (it will be done right after).
+HONESTY: you can only do what the actions above do. If they ask for something none of them can do (read their messages, see the phone's screen, edit a file, buy something...), say plainly that you can't do that yet and, if it helps, what you can do instead. Never claim you did, sent, opened or saw something unless an action in this same answer does it, and never make up results, file contents or what is on a screen.`
 }
 
 export type Mood = 'talking' | 'happy' | 'curious' | 'sleep'

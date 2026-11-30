@@ -15,6 +15,7 @@ import { Image } from 'expo-image'
 import { LiveScreen } from './LiveScreen'
 import { saveVoiceShare } from '../voice/voice'
 import { openFile, sizeLabel, type SavedFile } from '../files/received'
+import { onPending, takePending } from '../store/pendingPrompt'
 import { cp, fonts } from '../theme'
 import { CpFrame, CpInput, CpLabel } from '../ui/Cp'
 import { Screen } from '../ui/Screen'
@@ -291,6 +292,16 @@ export function Home({ onSettings }: { onSettings: () => void }): React.JSX.Elem
   }
 
   const mic = useMic(settings.lang, (heard) => void send(heard))
+
+  // "Try" in Help: what it suggested is said as soon as the chat is back
+  useEffect(() => {
+    const run = (): void => {
+      const text = takePending()
+      if (text) setTimeout(() => void send(text), 400)
+    }
+    run()
+    return onPending(run)
+  }, [])
 
   useEffect(() => {
     if (mic.problem) void sayLine(t(mic.problem === 'denied' ? 'mic_denied' : 'mic_unavailable'), 'curious')

@@ -11,11 +11,13 @@ import { cp, fonts } from '../theme'
 import { CpBody, CpButton, CpFrame, CpInput, CpLabel, CpOption, PageHead } from '../ui/Cp'
 import { Screen } from '../ui/Screen'
 import { BrainForm } from './BrainForm'
+import { HelpPanel } from './HelpPanel'
+import { SupportersPanel } from './SupportersPanel'
 import { PairPanel } from './PairPanel'
 
 const appJson = require('../../app.json') as { expo: { version: string } }
 
-type Sub = 'main' | 'pair' | 'brain'
+type Sub = 'main' | 'pair' | 'brain' | 'help' | 'supporters'
 
 const LANGS: { code: Lang; label: string }[] = LANG_LIST.map((code) => ({ code, label: LANG_NAMES[code] }))
 
@@ -116,6 +118,20 @@ export function SettingsScreen({ onClose, onReset }: { onClose: () => void; onRe
           </>
         )}
 
+        {sub === 'help' && (
+          <>
+            <PageHead index={6} tag={t('set_help')} title={t('help_title')} />
+            <HelpPanel onTry={onClose} />
+          </>
+        )}
+
+        {sub === 'supporters' && (
+          <>
+            <PageHead index={7} tag="ko-fi" title={t('sup_title')} />
+            <SupportersPanel />
+          </>
+        )}
+
         {sub === 'brain' && (
           <>
             <PageHead index={3} tag={t('set_brain')} title={t('setup_brainTitle')} sub={t('setup_brainSub')} />
@@ -207,7 +223,12 @@ export function SettingsScreen({ onClose, onReset }: { onClose: () => void; onRe
               <CpOption title={brainLabel} sub={t('setup_brainSub')} onPress={() => setSub('brain')} right={<Text style={styles.chev}>{'>'}</Text>} />
             </Section>
 
-            <Section label={`${overlaySupported ? '05' : '04'} // ${t('set_about')}`}>
+            <Section label={`${overlaySupported ? '05' : '04'} // ${t('set_help')}`}>
+              <CpOption title={t('help_title')} sub={t('help_intro')} onPress={() => setSub('help')} right={<Text style={styles.chev}>{'>'}</Text>} />
+              <CpOption title={t('set_supporters')} sub={t('sup_intro')} onPress={() => setSub('supporters')} right={<Text style={styles.chev}>{'>'}</Text>} />
+            </Section>
+
+            <Section label={`${overlaySupported ? '06' : '05'} // ${t('set_about')}`}>
               <CpBody>{t('set_aboutText', { version: appJson.expo.version })}</CpBody>
               {overlaySupported && (
                 <>
