@@ -1,6 +1,82 @@
 import { useSettings } from './store/settings'
+import { de } from './locales/de'
+import { fr } from './locales/fr'
+import { it } from './locales/it'
+import { ja } from './locales/ja'
+import { ko } from './locales/ko'
+import { pt } from './locales/pt'
+import { ru } from './locales/ru'
+import { zh } from './locales/zh'
 
-export type Lang = 'es' | 'en'
+/** The same languages as Capri Desktop */
+export const LANGS = ['en', 'es', 'pt', 'fr', 'de', 'it', 'ja', 'ko', 'ru', 'zh'] as const
+export type Lang = (typeof LANGS)[number]
+
+export const LANG_NAMES: Record<Lang, string> = {
+  en: 'English',
+  es: 'Español',
+  pt: 'Português',
+  fr: 'Français',
+  de: 'Deutsch',
+  it: 'Italiano',
+  ja: '日本語',
+  ko: '한국어',
+  ru: 'Русский',
+  zh: '中文'
+}
+
+/** Speech recognition and system voice locale */
+export const LANG_LOCALES: Record<Lang, string> = {
+  en: 'en-US',
+  es: 'es-AR',
+  pt: 'pt-BR',
+  fr: 'fr-FR',
+  de: 'de-DE',
+  it: 'it-IT',
+  ja: 'ja-JP',
+  ko: 'ko-KR',
+  ru: 'ru-RU',
+  zh: 'zh-CN'
+}
+
+/** For the model's prompt */
+export const LANG_ENGLISH: Record<Lang, string> = {
+  en: 'English',
+  es: 'Spanish',
+  pt: 'Portuguese',
+  fr: 'French',
+  de: 'German',
+  it: 'Italian',
+  ja: 'Japanese',
+  ko: 'Korean',
+  ru: 'Russian',
+  zh: 'Chinese'
+}
+
+export const isLang = (x: unknown): x is Lang => typeof x === 'string' && (LANGS as readonly string[]).includes(x)
+
+/**
+ * The language a short text is written in (scripts first, then telltale words), or the fallback.
+ * Used to answer and speak in the language the user spoke.
+ */
+export function detectLang(text: string, fallback: Lang): Lang {
+  const t = ` ${text.toLowerCase()} `
+  if (/[぀-ヿ]/.test(t)) return 'ja'
+  if (/[가-힯]/.test(t)) return 'ko'
+  if (/[一-鿿]/.test(t)) return 'zh'
+  if (/[Ѐ-ӿ]/.test(t)) return 'ru'
+  const score = (re: RegExp): number => (t.match(re) || []).length
+  const scores: [Lang, number][] = [
+    ['pt', score(/[ãõç]| (você|voce|não|nao|obrigad[oa]|tudo|bem|muito|está|isso|fazer|pra|meu|minha|abre|toca|olá) /g) * 2],
+    ['es', score(/[ñ¿¡]| (hola|qué|que|che|vos|sos|abrí|abrime|poné|poneme|está|estás|por favor|gracias|dale|para|con|una|mi|me|la|el|los|las|del|en|es|y|como|cómo) /g)],
+    ['fr', score(/ (bonjour|salut|merci|oui|je|tu|vous|est|le|les|une|avec|pour|ouvre|joue|mon|ma|c'est|qu'est) /g)],
+    ['de', score(/[äöüß]| (hallo|danke|bitte|ich|du|ist|nicht|und|der|die|das|ein|eine|öffne|spiel|mein|mach) /g)],
+    ['it', score(/ (ciao|grazie|sono|sei|che|non|il|lo|gli|una|per|apri|suona|mio|mia|perché|cosa) /g)],
+    ['en', score(/ (the|you|your|is|are|what|how|open|play|please|my|me|i|it|can|on|to|and|hey|thanks) /g)]
+  ]
+  scores.sort((a, b) => b[1] - a[1])
+  return scores[0][1] >= 1 && scores[0][1] > scores[1][1] ? scores[0][0] : fallback
+}
 
 const en = {
   // What she says about phone actions
@@ -25,7 +101,7 @@ const en = {
   unit_sec: '{n} s',
 
   // Brain problems
-  brain_none: "I've got no brain hooked up on this phone yet. Pair me with Capri Desktop or add an AI key in Settings and I'm all yours. Commands like \"open Spotify\" already work.",
+  brain_none: "I've got no brain hooked up on this phone yet. Pair me with Capri Desktop, download a model or add an AI key in Settings and I'm all yours. Commands like \"open Spotify\" already work.",
   brain_pcOffline: "I can't reach {pc} to think. Is Capri Desktop open and on the same Wi-Fi?",
   brain_auth: 'The AI key was rejected. Check it in Settings.',
   brain_quota: 'The AI provider says the key is out of credit or rate-limited.',
@@ -38,12 +114,29 @@ const en = {
   pc_notPaired: "There's no PC paired yet. Pair me with Capri Desktop in Settings.",
   pc_unreachable: "I can't reach {pc}. Is Capri Desktop open and on the same Wi-Fi?",
   pc_done: "I'm back. Done on {pc}.",
-  pc_doneWith: "I'm back from {pc}. Done: {text}",
+  pc_doneWith: "Hey, I'm back from {pc}! Done: {text}",
   pc_failed: "I'm back. It didn't work out on {pc}: {text}",
   pc_busy: "{pc} is busy with something else right now. Give me a sec and ask again.",
   pc_timeout: "{pc} took too long to answer. Maybe it's still at it.",
   pc_lost: 'I lost the link to {pc} on the way.',
   pc_away: 'ON {pc}',
+  pc_leaving: "Jumping over to {pc} to do that. Be right back!",
+  pc_doneThere: "Done on {pc}.",
+  shot_done: "Here's {pc} right now.",
+  shot_fail: "I couldn't grab {pc}'s screen: {error}",
+  live_open: "Here's {pc}, live.",
+  live_title: "LIVE // {pc}",
+  live_close: "Close",
+  live_waiting: "Connecting to {pc}'s screen...",
+  pres_goPc: "Moving over to {pc}. Call me back whenever you want.",
+  pres_alreadyPc: "I'm already on {pc}.",
+  pres_alreadyPhone: "I'm right here in your phone.",
+  pres_back: "Back in your phone!",
+  pres_onPc: "I'M ON {pc}",
+  pres_onPcSub: "Anything you ask happens there. Say \"come back\" or tap below to bring me here.",
+  pres_bring: "Bring her back",
+  pres_cameFromPc: "Here I am! I came over from {pc}.",
+  pres_pcGone: "I lost {pc}, so I came back to your phone.",
   pc_working: 'Working on your PC...',
 
   // UI
@@ -64,7 +157,7 @@ const en = {
   setup_linkPair: 'Pair with my PC',
   setup_linkPairSub: 'Scan the code Capri Desktop shows in Settings > Phone.',
   setup_linkSolo: 'Phone only',
-  setup_linkSoloSub: 'Use her as your phone AI with a cloud model.',
+  setup_linkSoloSub: 'Use her as your phone AI: a model inside the phone or an API key.',
   setup_brainTitle: 'Her brain',
   setup_brainSub: 'Capri needs an AI model to talk. Without one, she still runs commands like "open Spotify" or "play music".',
   setup_skip: 'Skip for now',
@@ -102,7 +195,7 @@ const en = {
   brain_test: 'Test',
   brain_testOk: 'It answers. Ready.',
   brain_usePc: 'Use my PC\'s brain',
-  brain_usePcSub: 'She thinks on Capri Desktop (Ollama or its cloud model). Falls back to the cloud key when the PC is off.',
+  brain_usePcSub: "She thinks with Capri Desktop's brain, whatever it uses. When the PC is off she uses the phone's own.",
   brain_useCloud: 'Cloud model',
   brain_useCloudSub: 'An API key from OpenAI, Gemini, Groq, OpenRouter...',
   home_placeholder: 'Talk to Capri...',
@@ -128,6 +221,41 @@ const en = {
   set_about: 'About',
   set_aboutText: 'Capri Mobile {version}. Capri Desktop by nunezValen.',
   set_reset: 'Reset the app',
+  upd_check: "Check for updates",
+  upd_checking: "Checking...",
+  upd_none: "I'm already on the latest version ({v}).",
+  upd_found: "There's a new version: {v}. I'll download it and open the installer.",
+  upd_installing: "Installer open: confirm it and I come back updated.",
+  upd_error: "I couldn't update: {error}",
+  brain_useLocal: "On this phone (no internet)",
+  brain_useLocalSub: "A small model that runs right here: private, free, works with the PC off. Download it once.",
+  local_title: "Models for the phone",
+  local_download: "Download",
+  local_use: "Use",
+  local_inUse: "IN USE",
+  local_noteRecommended: "Recommended: good and light",
+  local_noteTiny: "Tiny: for older phones, simpler answers",
+  local_noteBetter: "Smarter, for powerful phones (8 GB RAM+)",
+  local_noteAlt: "Another option, good at languages",
+  local_noteCustom: "Your model",
+  local_wifi: "Better over Wi-Fi: models are big. They stay on the phone until you delete them.",
+  local_custom: "Add any model (.gguf link)",
+  local_customBad: "That has to be a link to a .gguf file.",
+  local_error: "Couldn't download it: {error}",
+  setup_localOffer: "Want a brain inside the phone? Gemma 3 1B (~800 MB) runs offline, even with the PC off.",
+  ov_scroll: "{app} again{name}? Fine, just a little while.|Ooh, {app}. Tell me if you find something good.|Infinite scroll mode on. I'll keep an eye on the time.",
+  ov_video: "What are we watching on {app}?|{app}. Save me a spot, I'm watching too.|Virtual popcorn ready.",
+  ov_chat: "Gossip on {app}? I won't look, promise.|Say hi from me.|Go ahead and type, I'll hang around.",
+  ov_music: 'Nice, {app}. Play something I like.|I dance, you pick.|Turn it up.',
+  ov_game: "Playing {app}? I'm watching you.|{app}! Let's go, we win this one.|Gamer mode on. If you lose, we blame the lag.",
+  ov_other: "{app}? I'm watching you.|Oh, {app}. I'll peek over your shoulder.|So it's {app} time, huh?",
+  ov_long: "{min} minutes on {app}{name}. Little break?|{min} minutes of {app}. Your eyes asked me to tell you.|Hey, that's {min} minutes on {app} already.",
+  ov_idle: "I'm here if you need me.|Tap me to go back to the app.|Taking a walk on your screen.|Getting a little bored.",
+  ov_hello: "I'll stay right here with you{name}!|Out we go. I'm coming with you.",
+  ov_channel: 'Floating Capri',
+  ov_notifTitle: 'Capri is on your screen',
+  ov_notifText: 'Tap to open the app',
+  ov_hide: 'Hide',
   set_overlay: 'Floating Capri',
   set_overlaySub: 'When you leave the app she stays on your screen: she walks around, naps and comments on the apps you open. Tap her to come back, drag her anywhere.',
   set_overlayOn: 'On',
@@ -168,7 +296,7 @@ const es: Record<MessageKey, string> = {
   unit_min: '{n} min',
   unit_sec: '{n} s',
 
-  brain_none: 'Todavía no tengo cerebro en este celu. Vinculame con Capri Desktop o poné una clave de IA en Ajustes y soy toda tuya. Comandos como "abrí Spotify" ya funcionan.',
+  brain_none: "Todavía no tengo cerebro en este celu. Vinculame con Capri Desktop, bajá un modelo o poné una clave de IA en Ajustes y soy toda tuya. Comandos como \"abrí Spotify\" ya funcionan.",
   brain_pcOffline: 'No llego a {pc} para pensar. ¿Está abierta Capri Desktop y en el mismo Wi-Fi?',
   brain_auth: 'La clave de IA fue rechazada. Revisala en Ajustes.',
   brain_quota: 'El proveedor de IA dice que la clave no tiene crédito o llegó al límite.',
@@ -180,12 +308,29 @@ const es: Record<MessageKey, string> = {
   pc_notPaired: 'Todavía no hay una PC vinculada. Vinculame con Capri Desktop en Ajustes.',
   pc_unreachable: 'No llego a {pc}. ¿Está abierta Capri Desktop y en el mismo Wi-Fi?',
   pc_done: 'Volví. Ya está hecho en {pc}.',
-  pc_doneWith: 'Volví de {pc}. Ya la terminé: {text}',
+  pc_doneWith: '¡Ey, ya volví de {pc}! Ya la terminé: {text}',
   pc_failed: 'Volví. En {pc} no salió: {text}',
   pc_busy: '{pc} está ocupada con otra cosa ahora. Dame un segundo y pedímelo de nuevo.',
   pc_timeout: '{pc} tardó demasiado en contestar. Capaz sigue en eso.',
   pc_lost: 'Perdí la conexión con {pc} en el camino.',
   pc_away: 'EN {pc}',
+  pc_leaving: "Salto a {pc} a hacer eso. ¡Ya vuelvo!",
+  pc_doneThere: "Listo en {pc}.",
+  shot_done: "Así está {pc} ahora.",
+  shot_fail: "No pude sacar la captura de {pc}: {error}",
+  live_open: "Acá tenés {pc} en vivo.",
+  live_title: "EN VIVO // {pc}",
+  live_close: "Cerrar",
+  live_waiting: "Conectando con la pantalla de {pc}...",
+  pres_goPc: "Me paso a {pc}. Llamame cuando quieras que vuelva.",
+  pres_alreadyPc: "Ya estoy en {pc}.",
+  pres_alreadyPhone: "Estoy acá, en tu celu.",
+  pres_back: "¡Volví a tu celu!",
+  pres_onPc: "ESTOY EN {pc}",
+  pres_onPcSub: "Lo que me pidas lo hago allá. Decime \"volvé\" o tocá abajo para traerme.",
+  pres_bring: "Traer a Capri",
+  pres_cameFromPc: "¡Acá estoy! Me vine desde {pc}.",
+  pres_pcGone: "Perdí la conexión con {pc}, así que me volví a tu celu.",
   pc_working: 'Trabajando en tu PC...',
 
   boot_line1: 'INICIANDO CONSTRUCTO',
@@ -205,7 +350,7 @@ const es: Record<MessageKey, string> = {
   setup_linkPair: 'Vincular con mi PC',
   setup_linkPairSub: 'Escaneá el código que muestra Capri Desktop en Ajustes > Celular.',
   setup_linkSolo: 'Solo el celular',
-  setup_linkSoloSub: 'Usala como la IA de tu celu con un modelo en la nube.',
+  setup_linkSoloSub: 'Usala como la IA de tu celu: un modelo adentro del celu o una clave de API.',
   setup_brainTitle: 'Su cerebro',
   setup_brainSub: 'Capri necesita un modelo de IA para hablar. Sin uno, igual hace comandos como "abrí Spotify" o "poné música".',
   setup_skip: 'Saltar por ahora',
@@ -243,7 +388,7 @@ const es: Record<MessageKey, string> = {
   brain_test: 'Probar',
   brain_testOk: 'Contesta. Lista.',
   brain_usePc: 'Usar el cerebro de mi PC',
-  brain_usePcSub: 'Piensa en Capri Desktop (Ollama o su modelo en la nube). Si la PC está apagada, usa la clave de la nube.',
+  brain_usePcSub: 'Piensa con el cerebro de Capri Desktop, sea cual sea. Si la PC está apagada, usa el del celu.',
   brain_useCloud: 'Modelo en la nube',
   brain_useCloudSub: 'Una clave de OpenAI, Gemini, Groq, OpenRouter...',
   home_placeholder: 'Hablale a Capri...',
@@ -269,6 +414,41 @@ const es: Record<MessageKey, string> = {
   set_about: 'Acerca de',
   set_aboutText: 'Capri Mobile {version}. Capri Desktop por nunezValen.',
   set_reset: 'Reiniciar la app',
+  upd_check: "Buscar actualizaciones",
+  upd_checking: "Buscando...",
+  upd_none: "Ya tengo la última versión ({v}).",
+  upd_found: "Hay una versión nueva: {v}. La bajo y te abro el instalador.",
+  upd_installing: "Instalador abierto: confirmalo y vuelvo actualizada.",
+  upd_error: "No me pude actualizar: {error}",
+  brain_useLocal: "En este celu (sin internet)",
+  brain_useLocalSub: "Un modelo chico que corre acá mismo: privado, gratis, anda con la PC apagada. Se baja una vez.",
+  local_title: "Modelos para el celu",
+  local_download: "Bajar",
+  local_use: "Usar",
+  local_inUse: "EN USO",
+  local_noteRecommended: "Recomendado: bueno y liviano",
+  local_noteTiny: "Mini: para celus viejos, respuestas más simples",
+  local_noteBetter: "Más inteligente, para celus potentes (8 GB de RAM o más)",
+  local_noteAlt: "Otra opción, buena con idiomas",
+  local_noteCustom: "Tu modelo",
+  local_wifi: "Mejor con Wi-Fi: los modelos pesan. Quedan en el celu hasta que los borres.",
+  local_custom: "Agregar cualquier modelo (link .gguf)",
+  local_customBad: "Tiene que ser un link a un archivo .gguf.",
+  local_error: "No se pudo bajar: {error}",
+  setup_localOffer: "¿Querés un cerebro adentro del celu? Gemma 3 1B (~800 MB) anda sin internet, incluso con la PC apagada.",
+  ov_scroll: '¿{app} otra vez{name}? Dale, un ratito nomás.|Uh, {app}. Avisame si encontrás algo bueno.|Modo scroll infinito activado. Yo te cuido el tiempo.',
+  ov_video: '¿Qué vamos a ver en {app}?|{app}. Guardame un lugarcito, que yo también miro.|Pochoclos virtuales listos.',
+  ov_chat: '¿Chismecito en {app}? No miro, lo prometo.|Saludá de mi parte.|Escribí tranqui, yo me quedo por acá.',
+  ov_music: 'Buena, {app}. Poné algo que me guste.|Yo bailo, vos elegís.|Que suene fuerte.',
+  ov_game: '¿Jugando {app}? Te estoy viendo.|¡{app}! Vamos, que esta la ganamos.|Modo gamer. Si perdés, le echamos la culpa al lag.',
+  ov_other: '¿{app}? Te estoy viendo.|Ah, {app}. Yo miro de reojo.|Así que es hora de {app}, ¿eh?',
+  ov_long: 'Llevás {min} minutos en {app}{name}. ¿Un descansito?|{min} minutos de {app}. Tus ojos me pidieron que te avise.|Che, ya van {min} minutos en {app}.',
+  ov_idle: 'Acá estoy si me necesitás.|Tocame y vuelvo a la app.|Paseando por tu pantalla.|Me aburro un poquito.',
+  ov_hello: '¡Acá me quedo con vos{name}!|Salimos. Yo voy con vos.',
+  ov_channel: 'Capri flotante',
+  ov_notifTitle: 'Capri está en tu pantalla',
+  ov_notifText: 'Tocá para abrir la app',
+  ov_hide: 'Esconder',
   set_overlay: 'Capri flotante',
   set_overlaySub: 'Cuando salís de la app se queda en tu pantalla: camina, se duerme y comenta las apps que abrís. Tocala para volver, arrastrala a donde quieras.',
   set_overlayOn: 'Activada',
@@ -286,7 +466,7 @@ const es: Record<MessageKey, string> = {
   tip_phone: 'Probá: "poné algo de synthwave"'
 }
 
-const CATALOG: Record<Lang, Record<MessageKey, string>> = { en, es }
+const CATALOG: Record<Lang, Partial<Record<MessageKey, string>>> = { en, es, pt, fr, de, it, ja, ko, ru, zh }
 
 export function tr(lang: Lang, key: MessageKey, vars?: Record<string, string | number>): string {
   const text = CATALOG[lang]?.[key] ?? en[key]

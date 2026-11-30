@@ -28,6 +28,12 @@ class CapriAppsModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("CapriApps")
 
+    /** A line the floating Capri says: the app speaks it with her real voice */
+    Events("onOverlayLine")
+
+    OnCreate { instance = this@CapriAppsModule }
+    OnDestroy { if (instance === this@CapriAppsModule) instance = null }
+
     /** Every app with an icon in the launcher: its name as the user sees it, and its package */
     AsyncFunction("listLaunchableApps") {
       val pm = context.packageManager
@@ -112,15 +118,15 @@ class CapriAppsModule : Module() {
     }
 
     /** Starts her service (hidden while the app is open) or updates how she talks */
-    Function("startOverlay") { lang: String, name: String, voice: Boolean, visible: Boolean ->
+    Function("startOverlay") { lang: String, name: String, voice: Boolean, visible: Boolean, lines: String ->
       val running = CapriOverlayService.instance
       if (running != null) {
-        running.configure(lang, name, voice)
+        running.configure(lang, name, voice, lines)
         running.setVisible(visible)
         return@Function true
       }
       try {
-        CapriOverlayService.start(context, lang, name, voice, visible)
+        CapriOverlayService.start(context, lang, name, voice, visible, lines)
         true
       } catch (e: Exception) {
         // Android may refuse to start it from the background: it starts the next time the app opens
@@ -139,6 +145,15 @@ class CapriAppsModule : Module() {
   }
 
   companion object {
+    @Volatile var instance: CapriAppsModule? = null
+
+    fun emitOverlayLine(line: String) {
+      try {
+        instance?.sendEvent("onOverlayLine", mapOf("text" to line))
+      } catch (_: Exception) {
+      }
+    }
+
     fun hasUsageAccess(context: Context): Boolean {
       val ops = context.getSystemService(Context.APP_OPS_SERVICE) as AppOpsManager
       val mode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {

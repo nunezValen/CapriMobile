@@ -6,6 +6,8 @@ import { useSettings, type BrainMode } from '../store/settings'
 import { useT, type MessageKey } from '../i18n'
 import { cp, fonts } from '../theme'
 import { CpButton, CpFrame, CpInput, CpLabel, CpOption } from '../ui/Cp'
+import { LocalModels } from './LocalModels'
+import { findModel, isDownloaded } from '../brain/local'
 
 const ERROR_KEYS: Record<BrainError, MessageKey> = {
   'no-brain': 'brain_none',
@@ -22,7 +24,7 @@ export function BrainForm({ onSaved, saveLabel }: { onSaved?: () => void; saveLa
   const t = useT()
   const { settings, update, getKey, setKey } = useSettings()
   const paired = link.isPaired()
-  const [mode, setMode] = useState<BrainMode>(settings.brain === 'none' ? (paired ? 'pc' : 'cloud') : settings.brain)
+  const [mode, setMode] = useState<BrainMode>(settings.brain === 'none' ? (paired ? 'pc' : 'local') : settings.brain)
   const [preset, setPreset] = useState(settings.cloud.preset)
   const [baseUrl, setBaseUrl] = useState(settings.cloud.baseUrl)
   const [model, setModel] = useState(settings.cloud.model)
@@ -74,18 +76,23 @@ export function BrainForm({ onSaved, saveLabel }: { onSaved?: () => void; saveLa
     onSaved?.()
   }
 
-  const cloudVisible = mode === 'cloud' || paired
+  const cloudVisible = mode === 'cloud'
+  const localModel = findModel(settings.local.model)
+  const localReady = !!localModel && isDownloaded(localModel.url)
   return (
     <View style={{ gap: 12 }}>
-      {paired && (
-        <>
-          <CpOption title={t('brain_usePc')} sub={t('brain_usePcSub')} active={mode === 'pc'} onPress={() => setMode('pc')} />
-          <CpOption title={t('brain_useCloud')} sub={t('brain_useCloudSub')} active={mode === 'cloud'} onPress={() => setMode('cloud')} />
-        </>
+      {paired && <CpOption title={t('brain_usePc')} sub={t('brain_usePcSub')} active={mode === 'pc'} onPress={() => setMode('pc')} />}
+      <CpOption title={t('brain_useLocal')} sub={t('brain_useLocalSub')} active={mode === 'local'} onPress={() => setMode('local')} />
+      <CpOption title={t('brain_useCloud')} sub={t('brain_useCloudSub')} active={mode === 'cloud'} onPress={() => setMode('cloud')} />
+
+      {mode === 'local' && (
+        <View style={{ marginTop: 8 }}>
+          <LocalModels />
+        </View>
       )}
 
       {cloudVisible && (
-        <View style={{ gap: 10, marginTop: paired ? 8 : 0 }}>
+        <View style={{ gap: 10, marginTop: 8 }}>
           <CpLabel>{t('brain_preset')}</CpLabel>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
             {CLOUD_PRESETS.map((p) => (
@@ -132,7 +139,7 @@ export function BrainForm({ onSaved, saveLabel }: { onSaved?: () => void; saveLa
         </View>
       )}
 
-      <CpButton label={saveLabel || t('save')} onPress={() => void save()} disabled={mode === 'cloud' && (!model.trim() || !baseUrl.trim())} />
+      <CpButton label={saveLabel || t('save')} onPress={() => void save()} disabled={(mode === 'cloud' && (!model.trim() || !baseUrl.trim())) || (mode === 'local' && !localReady)} />
     </View>
   )
 }

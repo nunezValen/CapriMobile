@@ -5,12 +5,40 @@ sets timers and alarms, searches, navigates and calls. Pair her with **Capri Des
 ask for things on your computer ("open Discord on my PC"): she glitches out of the phone, does it on the
 PC, and comes back to tell you it's done.
 
+## One Capri
+
+She lives in one place at a time: on the phone or on the PC. "Go to my PC" moves her there (the phone
+then works as a remote: whatever you ask happens on the PC); "come back" brings her to the phone. On
+the PC, "go to my phone" sends her over. If the PC goes off she comes back to the phone by herself.
+A task on the PC ("open Discord on my PC") is a visit: she glitches over, says why she came, does it,
+and comes back to tell you.
+
 ## Brain
 
-- **Paired PC**: she thinks with Capri Desktop's own model (local Ollama or your provider), over the link.
-- **Cloud key**: any OpenAI-compatible API (OpenAI, Anthropic, Gemini, OpenRouter, Groq, Mistral,
+- **Paired PC**: she thinks with Capri Desktop's own brain, whatever it uses, over the link.
+- **On the phone**: a small model that runs offline with llama.cpp (Gemma 3 1B by default, or Gemma 3
+  270M / 4B, Qwen 2.5 1.5B, or any `.gguf` link), downloaded once from Settings or the first setup.
+- **API key**: any OpenAI-compatible API (OpenAI, Anthropic, Gemini, OpenRouter, Groq, Mistral,
   DeepSeek, xAI, Together, or a custom URL such as Ollama on your LAN).
-- Simple commands (open an app, play music, timers, alarms, calls, "...on my PC") work with no brain at all.
+- With the PC off, the phone's own brain takes over. Simple commands (open an app, play music, timers,
+  alarms, calls, "...on my PC", screenshots of the PC) work with no brain at all.
+
+## Voice and languages
+
+With the PC online she speaks with Capri Desktop's voice engine (Fish Audio, ElevenLabs, Edge, Qwen...),
+so she sounds exactly the same. With the PC off she uses the Fish Audio key and voice copied from the PC
+when it connected, or Edge's voices directly (same voice, pitch and rate). The app is in the same 10
+languages as Capri Desktop, and she answers in the language you speak to her.
+
+## Floating Capri (Android)
+
+Turned on in Settings: when you leave the app she stays on screen with her desktop animations, walks
+around, naps, and comments on the app in front (only its name, from usage access, never the screen).
+
+## Updates
+
+"Update yourself" (or Settings > About) checks the latest release of `nunezValen/CapriMobile` and opens
+Android's installer with its APK.
 
 ## Capri Link
 
@@ -22,8 +50,8 @@ valid for 5 minutes), or the address and code typed by hand. The protocol lives 
 ## Development
 
 ```bash
-npm install
-npx expo start            # dev server (needs a development build: native modules are used)
+npm install               # from PowerShell on Windows (llama.rn unpacks its libraries with tar)
+npx expo start --dev-client   # dev server: open it from the development build (QR or LAN list)
 npx expo run:android      # build and install on a connected Android phone
 npx tsc --noEmit          # typecheck
 npx expo-doctor           # dependency checks

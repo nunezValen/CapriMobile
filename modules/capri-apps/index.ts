@@ -17,10 +17,11 @@ interface CapriAppsNative {
   hasUsageAccess(): boolean
   openOverlaySettings(): boolean
   openUsageSettings(): boolean
-  startOverlay(lang: string, name: string, voice: boolean, visible: boolean): boolean
+  startOverlay(lang: string, name: string, voice: boolean, visible: boolean, lines: string): boolean
   stopOverlay(): void
   setOverlayVisible(visible: boolean): boolean
   overlaySay(line: string): void
+  addListener?(event: 'onOverlayLine', cb: (e: { text: string }) => void): { remove(): void }
 }
 
 /** Android only. Missing on iOS, on the web and in Expo Go: every call then answers "can't" */
@@ -95,8 +96,26 @@ export const canDrawOverlays = (): boolean => safe(() => native?.canDrawOverlays
 export const hasUsageAccess = (): boolean => safe(() => native?.hasUsageAccess() ?? false, false)
 export const openOverlaySettings = (): boolean => safe(() => native?.openOverlaySettings() ?? false, false)
 export const openUsageSettings = (): boolean => safe(() => native?.openUsageSettings() ?? false, false)
-export const startOverlay = (lang: string, name: string, voice: boolean, visible: boolean): boolean =>
-  safe(() => native?.startOverlay(lang, name, voice, visible) ?? false, false)
+/** Lines she says while floating, in the user's language (see CapriReactions.kt for the shape) */
+export interface OverlayLines {
+  open: Record<'scroll' | 'video' | 'chat' | 'music' | 'game' | 'other', string[]>
+  long: string[]
+  idle: string[]
+  hello: string[]
+  channel: string
+  notifTitle: string
+  notifText: string
+  hide: string
+}
+
+export const startOverlay = (lang: string, name: string, voice: boolean, visible: boolean, lines: OverlayLines): boolean =>
+  safe(() => native?.startOverlay(lang, name, voice, visible, JSON.stringify(lines)) ?? false, false)
+
+/** The floating Capri said something: speak it with her voice */
+export function onOverlayLine(cb: (text: string) => void): () => void {
+  const sub = safe(() => native?.addListener?.('onOverlayLine', (e) => cb(e.text)), undefined)
+  return () => sub?.remove()
+}
 export const stopOverlay = (): void => safe(() => native?.stopOverlay(), undefined)
 export const setOverlayVisible = (visible: boolean): boolean => safe(() => native?.setOverlayVisible(visible) ?? false, false)
 export const overlaySay = (line: string): void => safe(() => native?.overlaySay(line), undefined)

@@ -25,7 +25,6 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.provider.Settings
-import android.speech.tts.TextToSpeech
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.MotionEvent
@@ -36,7 +35,6 @@ import android.view.animation.LinearInterpolator
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.TextView
-import java.util.Locale
 import kotlin.math.abs
 import kotlin.random.Random
 
@@ -57,7 +55,8 @@ class CapriOverlayService : Service() {
     @Volatile var instance: CapriOverlayService? = null
       private set
 
-    fun start(context: Context, lang: String, name: String, voice: Boolean, visible: Boolean) {
+    fun start(context: Context, lang: String, name: String, voice: Boolean, visible: Boolean, lines: String) {
+      CapriReactions.setLines(lines)
       val intent = Intent(context, CapriOverlayService::class.java)
         .putExtra("lang", lang).putExtra("name", name).putExtra("voice", voice).putExtra("visible", visible)
       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) context.startForegroundService(intent) else context.startService(intent)
@@ -78,8 +77,6 @@ class CapriOverlayService : Service() {
   private val drawables = HashMap<String, Drawable>()
   private var mood = ""
   private var walker: ValueAnimator? = null
-  private var tts: TextToSpeech? = null
-  private var ttsReady = false
 
   private var lang = "es"
   private var name = ""
@@ -98,7 +95,7 @@ class CapriOverlayService : Service() {
   private var lastIdleLineAt = System.currentTimeMillis()
 
   private fun dp(v: Float): Int = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, resources.displayMetrics).toInt()
-  private val size by lazy { dp(104f) }
+  private val size by lazy { dp(150f) }
   private val screenW get() = resources.displayMetrics.widthPixels
   private val screenH get() = resources.displayMetrics.heightPixels
 
@@ -131,7 +128,6 @@ class CapriOverlayService : Service() {
       main.postDelayed(roam, 1500)
       main.postDelayed(poll, POLL_MS)
     }
-    if (voice && tts == null) initTts()
     applyVisibility()
     return START_STICKY
   }
@@ -147,8 +143,6 @@ class CapriOverlayService : Service() {
     }
     root = null
     bubble = null
-    tts?.shutdown()
-    tts = null
     super.onDestroy()
   }
 
@@ -157,7 +151,7 @@ class CapriOverlayService : Service() {
   private fun goForeground() {
     val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && nm.getNotificationChannel(CHANNEL) == null) {
-      nm.createNotificationChannel(NotificationChannel(CHANNEL, if (lang == "es") "Capri flotante" else "Floating Capri", NotificationManager.IMPORTANCE_LOW))
+      nm.createNotificationChannel(NotificationChannel(CHANNEL, CapriReactions.text("channel", "Floating Capri"), NotificationManager.IMPORTANCE_LOW))
     }
     val open = packageManager.getLaunchIntentForPackage(packageName)?.let {
       PendingIntent.getActivity(this, 0, it, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
@@ -166,11 +160,11 @@ class CapriOverlayService : Service() {
     val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) Notification.Builder(this, CHANNEL) else @Suppress("DEPRECATION") Notification.Builder(this)
     val notification = builder
       .setSmallIcon(applicationInfo.icon)
-      .setContentTitle(if (lang == "es") "Capri está en tu pantalla" else "Capri is on your screen")
-      .setContentText(if (lang == "es") "Tocá para abrir la app" else "Tap to open the app")
+      .setContentTitle(CapriReactions.text("notifTitle", "Capri is on your screen"))
+      .setContentText(CapriReactions.text("notifText", "Tap to open the app"))
       .setContentIntent(open)
       .setOngoing(true)
-      .addAction(Notification.Action.Builder(android.graphics.drawable.Icon.createWithResource(this, applicationInfo.icon), if (lang == "es") "Esconder" else "Hide", stop).build())
+      .addAction(Notification.Action.Builder(android.graphics.drawable.Icon.createWithResource(this, applicationInfo.icon), CapriReactions.text("hide", "Hide"), stop).build())
       .build()
     if (Build.VERSION.SDK_INT >= 34) startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
     else startForeground(NOTIFICATION_ID, notification)
@@ -274,7 +268,6 @@ class CapriOverlayService : Service() {
     if (!show) {
       walker?.cancel()
       bubble?.visibility = View.GONE
-      tts?.stop()
     }
   }
 
@@ -284,17 +277,16 @@ class CapriOverlayService : Service() {
       wantVisible = visible
       applyVisibility()
       // Out of the app: she says hi now and then
-      if (visible && Random.nextInt(3) == 0) main.postDelayed({ say(if (lang == "es") "¡Acá me quedo con vos!" else "I'll stay right here with you!") }, 900)
+      if (visible && Random.nextInt(3) == 0) main.postDelayed({ say(CapriReactions.hello(name)) }, 900)
     }
   }
 
-  fun configure(lang: String, name: String, voice: Boolean) {
+  fun configure(lang: String, name: String, voice: Boolean, lines: String) {
+    CapriReactions.setLines(lines)
     main.post {
       this.lang = lang
       this.name = name
       this.voice = voice
-      if (voice && tts == null) initTts()
-      tts?.language = locale()
     }
   }
 
@@ -408,19 +400,6 @@ class CapriOverlayService : Service() {
 
   // ---------- talking ----------
 
-  private fun locale(): Locale = if (lang == "es") Locale("es", "AR") else Locale.US
-
-  private fun initTts() {
-    tts = TextToSpeech(applicationContext) { status ->
-      ttsReady = status == TextToSpeech.SUCCESS
-      if (ttsReady) {
-        tts?.language = locale()
-        tts?.setPitch(1.12f)
-        tts?.setSpeechRate(1.02f)
-      }
-    }
-  }
-
   private fun placeBubble() {
     val text = bubble ?: return
     if (text.visibility != View.VISIBLE) return
@@ -456,7 +435,8 @@ class CapriOverlayService : Service() {
       main.postDelayed(hideBubble, ms)
       main.postDelayed({ if (System.currentTimeMillis() >= talkingUntil - 50 && mood == "talking") setMood("standing") }, ms)
       lastLineAt = System.currentTimeMillis()
-      if (voice && ttsReady) tts?.speak(line, TextToSpeech.QUEUE_FLUSH, null, "capri-${System.currentTimeMillis()}")
+      // Her real voice (the PC's engine, Fish Audio or Edge TTS) is in the app: it says the line
+      if (voice) CapriAppsModule.emitOverlayLine(line)
     }
   }
 
@@ -496,14 +476,14 @@ class CapriOverlayService : Service() {
     if (wantVisible && frontPkg.isNotEmpty() && frontPkg != packageName && now >= nextNagAt) {
       val app = CapriReactions.classify(packageManager, frontPkg)
       nextNagAt = now + NAG_EVERY_MS
-      if (app != null && app.kind != CapriReactions.Kind.CHAT && app.kind != CapriReactions.Kind.MUSIC) {
-        say(CapriReactions.longTime(app, ((now - frontSince) / 60000L).toInt(), lang, name))
+      if (app != null && app.kind != CapriReactions.Kind.CHAT && app.kind != CapriReactions.Kind.MUSIC && app.kind != CapriReactions.Kind.OTHER) {
+        say(CapriReactions.longTime(app, ((now - frontSince) / 60000L).toInt(), name))
       }
     }
     // Quiet for a long while: something small, rarely
     if (wantVisible && now - lastLineAt > 8 * 60_000L && now - lastIdleLineAt > 8 * 60_000L && Random.nextInt(4) == 0) {
       lastIdleLineAt = now
-      say(CapriReactions.idle(lang))
+      say(CapriReactions.idle())
     }
   }
 
@@ -513,6 +493,6 @@ class CapriOverlayService : Service() {
     // Not every time: once per app every 10 minutes, and never two lines back to back
     if (now - (lastLineFor[pkg] ?: 0L) < 10 * 60_000L || now - lastLineAt < 45_000L) return
     lastLineFor[pkg] = now
-    main.postDelayed({ say(CapriReactions.onOpen(app, lang, name)) }, 1200)
+    main.postDelayed({ say(CapriReactions.onOpen(app, name)) }, 1200)
   }
 }

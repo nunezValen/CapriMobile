@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState } from 'react'
 import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from 'expo-speech-recognition'
-import type { Lang } from '../i18n'
+import { LANG_LOCALES, type Lang } from '../i18n'
 
 export type MicProblem = 'denied' | 'unavailable' | null
 
@@ -60,7 +60,7 @@ export function useMic(lang: Lang, onFinal: (text: string) => void) {
       settled.current = ''
       finished.current = false
       ExpoSpeechRecognitionModule.start({
-        lang: lang === 'es' ? 'es-AR' : 'en-US',
+        lang: LANG_LOCALES[lang],
         interimResults: true,
         continuous: true,
         addsPunctuation: true

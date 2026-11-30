@@ -17,6 +17,14 @@ export type Action =
   | { do: 'alarm'; hour: number; minute: number; label?: string }
   | { do: 'settings'; panel?: 'wifi' | 'bluetooth' | 'display' | 'sound' | 'battery' | 'app' }
   | { do: 'pc'; task: string }
+  /** She moves to the PC and stays there, or comes back to the phone */
+  | { do: 'go_pc' }
+  | { do: 'go_phone' }
+  /** A screenshot of the PC, or watching it live */
+  | { do: 'pc_screenshot' }
+  | { do: 'pc_live' }
+  /** She updates herself (Android: the latest release on GitHub) */
+  | { do: 'update' }
 
 export interface ActionResult {
   ok: boolean
@@ -107,7 +115,12 @@ export async function runPhoneAction(action: Action, lang: Lang): Promise<Action
         return { ok: true, line: t('act_settings') }
       }
       case 'pc':
-        // Handled by the agent: she has to leave the phone for it
+      case 'go_pc':
+      case 'go_phone':
+      case 'pc_screenshot':
+      case 'pc_live':
+      case 'update':
+        // Handled by the agent: they involve the PC or moving her
         return { ok: false, line: '' }
     }
   } catch (err) {

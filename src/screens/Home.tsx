@@ -7,19 +7,24 @@ import { handleUserText, type AgentHooks } from '../brain/agent'
 import { GlitchCapri, type CapriMood, type CapriPhase } from '../capri/GlitchCapri'
 import { playSfx } from '../capri/sfx'
 import { link, type LinkState } from '../link/client'
-import type { ChatTurn } from '../link/protocol'
+import type { ChatTurn, Presence } from '../link/protocol'
+import { getPresence, onPresenceChange, setPresence } from '../store/presence'
 import { useSettings } from '../store/settings'
-import { useT, type MessageKey } from '../i18n'
+import { tr, useT, type Lang, type MessageKey } from '../i18n'
+import { Image } from 'expo-image'
+import { LiveScreen } from './LiveScreen'
+import { saveVoiceShare } from '../voice/voice'
 import { cp, fonts } from '../theme'
 import { CpFrame, CpInput, CpLabel } from '../ui/Cp'
 import { Screen } from '../ui/Screen'
-import { speak, stopSpeaking } from '../voice/tts'
+import { speakLine as speak, stopVoice as stopSpeaking } from '../voice/voice'
 import { useMic } from '../voice/useMic'
 
 interface LogLine {
   id: number
   who: 'me' | 'her'
   text: string
+  image?: { uri: string; width: number; height: number }
 }
 
 const GREETED_ITEM = 'capri.greeted'
@@ -54,6 +59,10 @@ export function Home({ onSettings }: { onSettings: () => void }): React.JSX.Elem
   const [busy, setBusy] = useState(false)
   const [pcLines, setPcLines] = useState<string[]>([])
   const [pcTask, setPcTask] = useState('')
+  const [presence, setPresenceState] = useState<Presence>(getPresence())
+  const [live, setLive] = useState(false)
+  const [viewing, setViewing] = useState<LogLine['image'] | null>(null)
+  useEffect(() => onPresenceChange(setPresenceState), [])
 
   const history = useRef<ChatTurn[]>([])
   const nextId = useRef(1)
@@ -71,24 +80,31 @@ export function Home({ onSettings }: { onSettings: () => void }): React.JSX.Elem
   const capriSize = Math.min(width * 0.72, 320)
   const nameVar = settings.name ? `, ${settings.name}` : ''
 
-  const addLog = (who: LogLine['who'], line: string): void => {
-    setLog((l) => [...l, { id: nextId.current++, who, text: line }].slice(-MAX_LOG))
+  const addLog = (who: LogLine['who'], line: string, image?: LogLine['image']): void => {
+    if (!line && !image) return
+    setLog((l) => [...l, { id: nextId.current++, who, text: line, image }].slice(-MAX_LOG))
   }
 
-  /** She says a line: bubble, log, voice; she talks while the voice plays */
+  /** She says a line: bubble, log, voice; she talks while the voice plays. Resolves when it's said */
   const sayLine = useCallback(
-    (line: string, after: CapriMood = 'standing') => {
-      setSay(line)
-      addLog('her', line)
-      restMood.current = after
-      playSfx('blip', 0.35)
-      if (settings.voice) {
-        setMood('talking')
-        void speak(line, settings.lang, () => setMood(restMood.current))
-      } else {
-        setMood(after)
-      }
-    },
+    (line: string, after: CapriMood = 'standing', lang?: Lang): Promise<void> =>
+      new Promise<void>((resolve) => {
+        if (!line) return resolve()
+        setSay(line)
+        addLog('her', line)
+        restMood.current = after
+        playSfx('blip', 0.35)
+        if (settings.voice) {
+          setMood('talking')
+          void speak(line, lang ?? settings.lang, () => {
+            setMood(restMood.current)
+            resolve()
+          })
+        } else {
+          setMood(after)
+          setTimeout(resolve, Math.min(2500, 600 + line.length * 35))
+        }
+      }),
     [settings.voice, settings.lang]
   )
 
@@ -97,7 +113,7 @@ export function Home({ onSettings }: { onSettings: () => void }): React.JSX.Elem
     let cancelled = false
     void AsyncStorage.getItem(GREETED_ITEM).then((seen) => {
       if (cancelled) return
-      sayLine(t(seen ? 'hello_back' : 'hello_first', { name: nameVar }), 'standing')
+      if (getPresence() === 'phone') void sayLine(t(seen ? 'hello_back' : 'hello_first', { name: nameVar }), 'standing')
       if (!seen) void AsyncStorage.setItem(GREETED_ITEM, '1')
     })
     return () => {
@@ -121,7 +137,83 @@ export function Home({ onSettings }: { onSettings: () => void }): React.JSX.Elem
     }
   }
 
+  /** She moves out of or into the phone, with the glitch */
+  const glitchOut = async (): Promise<void> => {
+    stopSpeaking()
+    setSay('')
+    setMood('standing')
+    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium)
+    const left = waitPhase('leaving')
+    setPhase('leaving')
+    await left
+  }
+  const glitchIn = async (): Promise<void> => {
+    const back = waitPhase('arriving')
+    setPhase('arriving')
+    await back
+    void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)
+  }
+
+  // Capri Desktop knows where she is; it says so on every connection and when she's moved from the PC
+  useEffect(() => {
+    const offWelcome = link.onWelcome((w) => {
+      void saveVoiceShare(w.voice)
+      if (!w.presence || w.presence === getPresence()) return
+      setPresence(w.presence)
+      if (w.presence === 'pc') void glitchOut()
+      else void glitchIn()
+    })
+    const offPresence = link.onPresence((where) => {
+      if (where === getPresence()) return
+      setPresence(where)
+      if (where === 'pc') void glitchOut()
+      else void glitchIn().then(() => sayLine(tr(settings.lang, 'pres_cameFromPc', { pc: link.pcName || 'PC' }), 'happy'))
+    })
+    // The PC went away while she lived there: she comes back to the phone
+    let lostTimer: ReturnType<typeof setTimeout> | null = null
+    const offState = link.onState((st) => {
+      if (lostTimer) clearTimeout(lostTimer)
+      lostTimer = null
+      if (st === 'online' || getPresence() !== 'pc') return
+      lostTimer = setTimeout(
+        () => {
+          if (link.getState() === 'online' || getPresence() !== 'pc') return
+          setPresence('phone')
+          void glitchIn().then(() => sayLine(tr(settings.lang, 'pres_pcGone', { pc: link.pcName || 'PC' }), 'curious'))
+        },
+        st === 'unpaired' ? 0 : 8000
+      )
+    })
+    return () => {
+      offWelcome()
+      offPresence()
+      offState()
+      if (lostTimer) clearTimeout(lostTimer)
+    }
+  }, [settings.lang, sayLine])
+
   const hooks: AgentHooks = {
+    presence: getPresence,
+    announce: async (line, lang) => {
+      // Said in full before she goes (cut short after a few seconds so nothing waits forever)
+      await Promise.race([sayLine(line, 'standing', lang), new Promise<void>((done) => setTimeout(done, 4500))])
+    },
+    movePresence: async (where, lang) => {
+      if (where === 'pc') {
+        await glitchOut()
+        try {
+          link.setPresence('pc', lang)
+        } catch {}
+        setPresence('pc')
+      } else {
+        try {
+          link.setPresence('phone', lang)
+        } catch {}
+        setPresence('phone')
+        await glitchIn()
+      }
+    },
+    openLive: () => setLive(true),
     leaveForPc: async (task) => {
       stopSpeaking()
       setPcTask(task)
@@ -143,6 +235,18 @@ export function Home({ onSettings }: { onSettings: () => void }): React.JSX.Elem
     }
   }
 
+  /** The button on the "she's on the PC" panel */
+  const bringBack = async (): Promise<void> => {
+    if (busy || getPresence() === 'phone') return
+    setBusy(true)
+    try {
+      await hooks.movePresence('phone', settings.lang)
+      await sayLine(t('pres_back', { pc: link.pcName || 'PC' }), 'happy')
+    } finally {
+      setBusy(false)
+    }
+  }
+
   const send = async (raw: string): Promise<void> => {
     const line = raw.trim()
     if (!line || busy) return
@@ -154,9 +258,10 @@ export function Home({ onSettings }: { onSettings: () => void }): React.JSX.Elem
     try {
       const reply = await handleUserText(line, history.current, hooks)
       history.current = [...history.current, { role: 'user' as const, content: line }, { role: 'assistant' as const, content: reply.say }].slice(-MAX_HISTORY)
-      // Whatever happened, she ends up on the phone
-      setPhase((p) => (p === 'here' ? p : 'arriving'))
-      sayLine(reply.say, reply.mood === 'sleep' ? 'sleep' : reply.mood === 'happy' ? 'happy' : reply.mood === 'curious' ? 'curious' : 'standing')
+      // Unless she lives on the PC now, she ends up on the phone
+      if (getPresence() === 'phone') setPhase((p) => (p === 'here' ? p : 'arriving'))
+      if (reply.image) addLog('her', '', { uri: `data:image/jpeg;base64,${reply.image.data}`, width: reply.image.width, height: reply.image.height })
+      void sayLine(reply.say, reply.mood === 'sleep' ? 'sleep' : reply.mood === 'happy' ? 'happy' : reply.mood === 'curious' ? 'curious' : 'standing', reply.lang)
     } finally {
       setBusy(false)
     }
@@ -165,7 +270,7 @@ export function Home({ onSettings }: { onSettings: () => void }): React.JSX.Elem
   const mic = useMic(settings.lang, (heard) => void send(heard))
 
   useEffect(() => {
-    if (mic.problem) sayLine(t(mic.problem === 'denied' ? 'mic_denied' : 'mic_unavailable'), 'curious')
+    if (mic.problem) void sayLine(t(mic.problem === 'denied' ? 'mic_denied' : 'mic_unavailable'), 'curious')
   }, [mic.problem])
 
   useEffect(() => {
@@ -174,6 +279,7 @@ export function Home({ onSettings }: { onSettings: () => void }): React.JSX.Elem
   }, [log.length])
 
   const away = phase === 'gone' || phase === 'leaving'
+  const livesOnPc = presence === 'pc'
   const shown = mic.listening ? mic.partial || t('home_listening') : say
   const pcName = link.pcName || 'PC'
 
@@ -192,7 +298,16 @@ export function Home({ onSettings }: { onSettings: () => void }): React.JSX.Elem
       <View style={styles.stage}>
         <View style={{ width: capriSize, height: capriSize, alignItems: 'center', justifyContent: 'center' }}>
           <GlitchCapri mood={busy && phase === 'here' && mood !== 'talking' ? 'thinking' : mood} phase={phase} size={capriSize} onPhaseDone={onPhaseDone} />
-          {phase === 'gone' && <AwayPanel title={t('pc_away', { pc: pcName.toUpperCase() })} task={pcTask} lines={pcLines} working={t('pc_working')} />}
+          {phase === 'gone' && !livesOnPc && <AwayPanel title={t('pc_away', { pc: pcName.toUpperCase() })} task={pcTask} lines={pcLines} working={t('pc_working')} />}
+          {phase === 'gone' && livesOnPc && (
+            <PresencePanel
+              title={t('pres_onPc', { pc: pcName.toUpperCase() })}
+              sub={busy ? pcLines[pcLines.length - 1] || t('pc_working') : say || t('pres_onPcSub')}
+              button={t('pres_bring')}
+              disabled={busy}
+              onBring={() => void bringBack()}
+            />
+          )}
         </View>
 
         {!!shown && !away && (
@@ -207,12 +322,18 @@ export function Home({ onSettings }: { onSettings: () => void }): React.JSX.Elem
 
       <ScrollView ref={logScroll} style={styles.log} contentContainerStyle={{ paddingHorizontal: 20, paddingVertical: 8, gap: 6 }}>
         {log.length <= 1 && <Text style={styles.tip}>{t(link.isPaired() ? 'tip_pc' : 'tip_phone')}</Text>}
-        {log.slice(0, -1).map((l) => (
-          <Text key={l.id} style={[styles.logLine, l.who === 'me' ? styles.logMe : styles.logHer]}>
-            <Text style={styles.logWho}>{l.who === 'me' ? '> ' : 'C: '}</Text>
-            {l.text}
-          </Text>
-        ))}
+        {log.slice(0, livesOnPc ? undefined : -1).map((l) =>
+          l.image ? (
+            <Pressable key={l.id} onPress={() => setViewing(l.image)}>
+              <Image source={{ uri: l.image.uri }} style={[styles.shot, { aspectRatio: l.image.width / Math.max(1, l.image.height) }]} contentFit="contain" />
+            </Pressable>
+          ) : (
+            <Text key={l.id} style={[styles.logLine, l.who === 'me' ? styles.logMe : styles.logHer]}>
+              <Text style={styles.logWho}>{l.who === 'me' ? '> ' : 'C: '}</Text>
+              {l.text}
+            </Text>
+          )
+        )}
       </ScrollView>
 
       <View style={styles.inputRow}>
@@ -238,7 +359,7 @@ export function Home({ onSettings }: { onSettings: () => void }): React.JSX.Elem
         ) : (
           <MicButton
             listening={mic.listening}
-            disabled={busy || away}
+            disabled={busy || (away && !livesOnPc)}
             label={t('home_hold')}
             onDown={() => {
               stopSpeaking()
@@ -249,7 +370,35 @@ export function Home({ onSettings }: { onSettings: () => void }): React.JSX.Elem
           />
         )}
       </View>
+      {live && <LiveScreen onClose={() => setLive(false)} />}
+      {!!viewing && (
+        <Pressable style={styles.viewer} onPress={() => setViewing(null)}>
+          <Image source={{ uri: viewing.uri }} style={{ width: '100%', aspectRatio: viewing.width / Math.max(1, viewing.height) }} contentFit="contain" />
+        </Pressable>
+      )}
     </Screen>
+  )
+}
+
+/** She lives on the PC: what's left on the phone, and the way to call her back */
+function PresencePanel({ title, sub, button, disabled, onBring }: { title: string; sub: string; button: string; disabled: boolean; onBring: () => void }): React.JSX.Element {
+  return (
+    <View style={StyleSheet.absoluteFill}>
+      <View style={styles.awayWrap}>
+        <CpFrame tone="warn" style={styles.away}>
+          <CpLabel style={{ color: cp.yellow }}>// remote</CpLabel>
+          <Text style={styles.awayTitle}>{title}</Text>
+          <Text style={styles.presSub} numberOfLines={5}>
+            {sub}
+          </Text>
+          <Pressable onPress={onBring} disabled={disabled} style={({ pressed }) => ({ opacity: disabled ? 0.4 : pressed ? 0.7 : 1, marginTop: 6 })}>
+            <CpFrame tone="solid" cut={8} style={styles.bringBtn}>
+              <Text style={styles.bringText}>{button}</Text>
+            </CpFrame>
+          </Pressable>
+        </CpFrame>
+      </View>
+    </View>
   )
 }
 
@@ -386,5 +535,10 @@ const styles = StyleSheet.create({
   awayTask: { fontFamily: fonts.mono, fontSize: 12, color: cp.text },
   busyTrack: { height: 3, backgroundColor: 'rgba(252, 238, 10, 0.15)', overflow: 'hidden', marginVertical: 4 },
   busyBar: { width: 80, height: 3, backgroundColor: cp.yellow },
-  awayLine: { fontFamily: fonts.mono, fontSize: 11, color: cp.muted }
+  awayLine: { fontFamily: fonts.mono, fontSize: 11, color: cp.muted },
+  presSub: { fontFamily: fonts.uiMedium, fontSize: 15, lineHeight: 19, color: cp.text },
+  bringBtn: { paddingVertical: 10, alignItems: 'center' },
+  bringText: { fontFamily: fonts.uiBold, fontSize: 14, letterSpacing: 2, textTransform: 'uppercase', color: '#140808' },
+  shot: { width: '100%', borderWidth: 1, borderColor: cp.redLine, backgroundColor: '#000' },
+  viewer: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.94)', justifyContent: 'center', padding: 8 }
 })

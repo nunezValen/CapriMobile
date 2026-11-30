@@ -3,8 +3,9 @@ import { Alert, AppState, ScrollView, StyleSheet, Text, View } from 'react-nativ
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { canDrawOverlays, hasUsageAccess, openOverlaySettings, openUsageSettings, overlaySupported } from '../../modules/capri-apps'
 import { link, type LinkState } from '../link/client'
+import { checkForUpdate, currentVersion, installUpdate } from '../update/updater'
 import { useSettings } from '../store/settings'
-import { useT, type Lang } from '../i18n'
+import { LANG_NAMES, LANGS as LANG_LIST, useT, type Lang } from '../i18n'
 import { cp, fonts } from '../theme'
 import { CpBody, CpButton, CpFrame, CpInput, CpLabel, CpOption, PageHead } from '../ui/Cp'
 import { Screen } from '../ui/Screen'
@@ -15,10 +16,7 @@ const appJson = require('../../app.json') as { expo: { version: string } }
 
 type Sub = 'main' | 'pair' | 'brain'
 
-const LANGS: { code: Lang; label: string }[] = [
-  { code: 'es', label: 'Español' },
-  { code: 'en', label: 'English' }
-]
+const LANGS: { code: Lang; label: string }[] = LANG_LIST.map((code) => ({ code, label: LANG_NAMES[code] }))
 
 export function SettingsScreen({ onClose, onReset }: { onClose: () => void; onReset: () => void }): React.JSX.Element {
   const t = useT()
@@ -34,6 +32,22 @@ export function SettingsScreen({ onClose, onReset }: { onClose: () => void; onRe
     const sub = AppState.addEventListener('change', (s) => s === 'active' && setPerms({ overlay: canDrawOverlays(), usage: hasUsageAccess() }))
     return () => sub.remove()
   }, [])
+
+  const [upd, setUpd] = useState<string>('')
+  const checkUpdates = async (): Promise<void> => {
+    setUpd('checking')
+    const { release, error } = await checkForUpdate()
+    if (release) {
+      setUpd(t('upd_found', { v: release.version }))
+      try {
+        await installUpdate(release)
+        setUpd(t('upd_installing'))
+      } catch (err) {
+        setUpd(t('upd_error', { error: err instanceof Error ? err.message : String(err) }))
+      }
+    } else if (error && error !== 'no-releases') setUpd(t('upd_error', { error }))
+    else setUpd(t('upd_none', { v: currentVersion() }))
+  }
 
   const saveName = (): void => {
     const clean = name.trim().slice(0, 40)
@@ -114,9 +128,9 @@ export function SettingsScreen({ onClose, onReset }: { onClose: () => void; onRe
               <CpLabel>{t('set_name')}</CpLabel>
               <CpInput value={name} onChangeText={setName} onEndEditing={saveName} onSubmitEditing={saveName} returnKeyType="done" />
               <CpLabel style={{ marginTop: 6 }}>{t('set_lang')}</CpLabel>
-              <View style={styles.row}>
+              <View style={[styles.row, { flexWrap: 'wrap' }]}>
                 {LANGS.map((l) => (
-                  <View key={l.code} style={{ flex: 1 }}>
+                  <View key={l.code} style={{ width: '48.5%' }}>
                     <CpOption title={l.label} active={settings.lang === l.code} onPress={() => update({ lang: l.code })} />
                   </View>
                 ))}
@@ -179,6 +193,12 @@ export function SettingsScreen({ onClose, onReset }: { onClose: () => void; onRe
 
             <Section label={`${overlaySupported ? '05' : '04'} // ${t('set_about')}`}>
               <CpBody>{t('set_aboutText', { version: appJson.expo.version })}</CpBody>
+              {overlaySupported && (
+                <>
+                  <CpButton small label={upd === 'checking' ? t('upd_checking') : t('upd_check')} disabled={upd === 'checking'} onPress={() => void checkUpdates()} style={{ marginTop: 8 }} />
+                  {!!upd && upd !== 'checking' && <Text style={styles.note}>{upd}</Text>}
+                </>
+              )}
               <CpButton small ghost label={t('set_reset')} onPress={confirmReset} style={{ marginTop: 8 }} />
             </Section>
           </>

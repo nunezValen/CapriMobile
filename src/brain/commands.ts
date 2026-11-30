@@ -116,10 +116,38 @@ function call(t: string): Action | null {
   return m ? { do: 'call', number: m[1] } : null
 }
 
+// Built from regex literals (.source) so no backslash has to be escaped twice
+const PC_WORD = /(?:(?:la|mi|el|tu|my|the|your)\s+)?(?:compu(?:tadora)?|pc|computer|notebook|laptop|desktop|escritorio|ordenador)/.source
+const PHONE_WORD = /(?:(?:el|mi|tu|my|the|your)\s+)?(?:celu(?:lar)?|tel[eé]fono|phone|m[oó]vil)/.source
+const GO_VERB = /(?:and[aá](?:te)?|ve(?:te)?|v[aá]|pas[aá](?:te)?|salt[aá]|metete|go|jump|move|hop|head)/.source
+const TO = /(?:\s+(?:a|al|a\s+la|para|para\s+la|over\s+to|to|into))?/.source
+const BACK_VERB = /(?:ven[ií]|veni|volv[eé]|vuelve|regres[aá]|come\s+back|come\s+here|get\s+back|back)(?:\s+(?:ac[aá]|aqu[ií]|here))?/.source
+
+/** "Go to my PC": she moves there and stays */
+const GO_PC = new RegExp(`^${GO_VERB}${TO}\\s+${PC_WORD}$`, 'i')
+/** "Come back (to my phone)", "go to my phone" */
+const GO_PHONE = new RegExp(`^(?:${BACK_VERB}(?:${TO}\\s+${PHONE_WORD})?|${GO_VERB}${TO}\\s+${PHONE_WORD})$`, 'i')
+const SCREENSHOT = /\b(?:captura|screenshot|pantallazo|screen\s*shot)\b/i
+const LIVE = /\b(?:en\s+vivo|en\s+directo|live|stream|transmit[ií]|qu[eé]\s+(?:est[aá]\s+)?pasa(?:ndo)?|what'?s\s+(?:going\s+on|happening))\b/i
+const SCREEN_WORD = /\b(?:compu(?:tadora)?|pc|computer|pantalla|screen|escritorio|desktop|monitor)\b/i
+const SHOW = /\b(?:mostr[aá]me|muestrame|mostrame|show\s+me|let\s+me\s+see|quiero\s+ver|ver|see|watch|mir[aá])\b/i
+const GRAB = /\b(?:sac[aá](?:me)?|tom[aá](?:me)?|mand[aá](?:me)?|hac[eé](?:me)?|take|send|grab|get)\b/i
+/** "Update yourself" */
+const UPDATE = /^(?:actualiz[aá]te|actualizate|update(?:\s+(?:yourself|capri))?|busc[aá]\s+actualizaciones|check\s+for\s+updates|hay\s+(?:una\s+)?(?:actualizaci[oó]n|versi[oó]n\s+nueva))$/i
+/** Things that only make sense on the PC even when the user didn't say "on my PC" */
+const PC_ONLY = /\b(?:minecraft|fortnite|valorant|league\s+of\s+legends|steam|cyberpunk)\b/i
+
 /** A phone command, or a PC task when the user said "on my PC" (with no PC paired she says how to pair one) */
 export function parseCommand(text: string): Action | null {
   const raw = clean(text)
   if (!raw) return null
+  if (UPDATE.test(raw)) return { do: 'update' }
+  if (GO_PC.test(raw)) return { do: 'go_pc' }
+  if (GO_PHONE.test(raw)) return { do: 'go_phone' }
+  if (SCREEN_WORD.test(raw) && LIVE.test(raw)) return { do: 'pc_live' }
+  if (SCREENSHOT.test(raw) && (SCREEN_WORD.test(raw) || GRAB.test(raw))) return { do: 'pc_screenshot' }
+  if (SHOW.test(raw) && /\b(?:pantalla|screen)\b/i.test(raw) && SCREEN_WORD.test(raw.replace(/\b(?:pantalla|screen)\b/i, ''))) return { do: 'pc_live' }
+  if (PC_ONLY.test(raw)) return { do: 'pc', task: raw }
   if (PC_PHRASE.test(raw)) {
     const task = clean(raw.replace(PC_PHRASE, ' ').replace(/\s{2,}/g, ' '))
     return task ? { do: 'pc', task } : null

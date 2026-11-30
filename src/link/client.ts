@@ -12,7 +12,8 @@ import {
   type LinkErrorCode,
   type PairInvite,
   type PcMessage,
-  type PhoneMessage
+  type PhoneMessage,
+  type Presence
 } from './protocol'
 
 /** What the phone remembers about the PC it's paired with */
@@ -61,6 +62,9 @@ class LinkClient {
   private state: LinkState = 'unpaired'
   private listeners = new Set<Listener>()
   private taskListeners = new Set<TaskListener>()
+  private frameListeners = new Set<(f: { data: string; width: number; height: number }) => void>()
+  private presenceListeners = new Set<(where: Presence) => void>()
+  private welcomeListeners = new Set<(w: Extract<PcMessage, { type: 'welcome' }>) => void>()
   private pending = new Map<string, Pending>()
   private retryTimer: ReturnType<typeof setTimeout> | null = null
   private retryDelay = 2000
@@ -203,6 +207,7 @@ class LinkClient {
         if (reply.type === 'welcome') {
           this.pcName = reply.pcName || pairing.pcName
           this.userName = reply.userName || ''
+          this.welcomeListeners.forEach((fn) => fn(reply))
         }
         this.goodHost = host
         this.adopt(ws, cipher)
@@ -357,6 +362,14 @@ class LinkClient {
       this.taskListeners.forEach((fn) => fn(msg))
       return
     }
+    if (msg.type === 'screen.frame') {
+      this.frameListeners.forEach((fn) => fn(msg))
+      return
+    }
+    if (msg.type === 'presence') {
+      this.presenceListeners.forEach((fn) => fn(msg.where))
+      return
+    }
     const id = 'id' in msg ? msg.id : undefined
     if (id && this.pending.has(id)) {
       const p = this.pending.get(id) as Pending
@@ -395,6 +408,52 @@ class LinkClient {
     const reply = await this.request({ type: 'chat', id: Crypto.randomUUID(), messages, json }, CHAT_TIMEOUT_MS)
     if (reply.type !== 'chat.reply') throw new LinkError('bad-message')
     return reply.text
+  }
+
+  /** A line in her real voice, made by Capri Desktop's voice engine */
+  async speak(text: string, lang?: string): Promise<{ data: string; mime: string }> {
+    const reply = await this.request({ type: 'speak', id: Crypto.randomUUID(), text, lang }, 30000)
+    if (reply.type !== 'speak.audio') throw new LinkError('bad-message')
+    return { data: reply.data, mime: reply.mime }
+  }
+
+  /** A screenshot of the PC (base64 JPEG) */
+  async screenshot(): Promise<{ data: string; width: number; height: number }> {
+    const reply = await this.request({ type: 'screenshot', id: Crypto.randomUUID() }, 20000)
+    if (reply.type !== 'screenshot.image') throw new LinkError('bad-message')
+    return { data: reply.data, width: reply.width, height: reply.height }
+  }
+
+  /** Live view of the PC: frames arrive through onFrame until stopScreen */
+  startScreen(fps = 2): void {
+    this.sendRaw({ type: 'screen.start', fps })
+  }
+
+  stopScreen(): void {
+    try {
+      this.sendRaw({ type: 'screen.stop' })
+    } catch {}
+  }
+
+  onScreenFrame(fn: (f: { data: string; width: number; height: number }) => void): () => void {
+    this.frameListeners.add(fn)
+    return () => this.frameListeners.delete(fn)
+  }
+
+  /** Tells the PC where Capri is now (she lives in one place at a time) */
+  setPresence(where: Presence, lang?: string): void {
+    this.sendRaw({ type: 'presence', where, lang })
+  }
+
+  onPresence(fn: (where: Presence) => void): () => void {
+    this.presenceListeners.add(fn)
+    return () => this.presenceListeners.delete(fn)
+  }
+
+  /** Every connection: the PC's welcome (its voice settings, where she is) */
+  onWelcome(fn: (w: Extract<PcMessage, { type: 'welcome' }>) => void): () => void {
+    this.welcomeListeners.add(fn)
+    return () => this.welcomeListeners.delete(fn)
   }
 
   /** Capri goes to the PC, does it there, and comes back with what happened */

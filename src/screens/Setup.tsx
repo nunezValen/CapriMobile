@@ -1,7 +1,8 @@
 import React, { useState } from 'react'
 import { ScrollView, StyleSheet, Text, View } from 'react-native'
 import { useSettings } from '../store/settings'
-import { useT, type Lang } from '../i18n'
+import { LANG_NAMES, LANGS as LANG_LIST, useT, type Lang } from '../i18n'
+import { link } from '../link/client'
 import { cp, fonts } from '../theme'
 import { CpButton, CpInput, CpLabel, CpOption, CpSegs, PageHead } from '../ui/Cp'
 import { Screen } from '../ui/Screen'
@@ -11,10 +12,7 @@ import { PairPanel } from './PairPanel'
 type Page = 'lang' | 'name' | 'link' | 'pair' | 'brain'
 const ORDER: Page[] = ['lang', 'name', 'link', 'brain']
 
-const LANGS: { code: Lang; label: string }[] = [
-  { code: 'es', label: 'Español' },
-  { code: 'en', label: 'English' }
-]
+const LANGS: { code: Lang; label: string }[] = LANG_LIST.map((code) => ({ code, label: LANG_NAMES[code] }))
 
 /** First run, in the setup window's style: language, name, PC or phone only, brain */
 export function Setup({ onDone }: { onDone: () => void }): React.JSX.Element {
@@ -119,6 +117,7 @@ export function Setup({ onDone }: { onDone: () => void }): React.JSX.Element {
         {page === 'brain' && (
           <>
             <PageHead index={4} tag={t('setup_tag4')} title={t('setup_brainTitle')} sub={t('setup_brainSub')} />
+            {!link.isPaired() && <Text style={styles.offer}>{t('setup_localOffer')}</Text>}
             <BrainForm onSaved={finish} saveLabel={t('done')} />
             <View style={{ marginTop: 10 }}>
               <CpButton ghost label={t('setup_skip')} onPress={finish} />
@@ -135,5 +134,6 @@ const styles = StyleSheet.create({
   progress: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   footer: { marginTop: 28 },
   hint: { fontFamily: 'Rajdhani_500Medium', fontSize: 15, color: cp.muted, marginTop: 12 },
-  check: { color: cp.cyan, fontSize: 18, fontFamily: fonts.uiBold }
+  check: { color: cp.cyan, fontSize: 18, fontFamily: fonts.uiBold },
+  offer: { fontFamily: fonts.ui, fontSize: 15, lineHeight: 20, color: cp.yellow, marginBottom: 14 }
 })

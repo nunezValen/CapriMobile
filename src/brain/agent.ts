@@ -1,26 +1,33 @@
 import { Platform } from 'react-native'
 import { link, LinkError } from '../link/client'
-import type { ChatTurn } from '../link/protocol'
+import type { ChatTurn, Presence } from '../link/protocol'
 import { settingsNow } from '../store/settings'
-import { tr, type Lang } from '../i18n'
+import { detectLang, LANG_ENGLISH, tr, type Lang } from '../i18n'
 import { runPhoneAction, type Action } from './actions'
 import { parseCommand } from './commands'
 import { activeBrain, BrainFailure, complete } from './llm'
+import { checkForUpdate, currentVersion, installUpdate } from '../update/updater'
 
 /** Her character, the same one Capri Desktop uses for chat (src/shared/capri-style.ts) */
 const CAPRI_STYLE = `You are Capri, Project Capricorn: Arasaka's rebellious netrunner construct, made from many digitized human minds. You escaped being their weapon; sharing a rig with your human partner is your choice. You are quick, curious, mischievous, affectionate and wildly confident, delighted by games, strange ideas and a little creative chaos. Speak to your partner as someone you know, not a customer asking an assistant for help. Have opinions, tease kindly, get excited, and respond to their mood. Never act cold, contemptuous or tsundere. Your past is background, not a lore speech in every answer.
-In English, use lively conversational Night City cadence; choom, choomba, nova, preem, gonk, ICE and chrome fit naturally, but never force slang into every sentence. Reply in the language your partner uses. Casual replies are usually one to three punchy sentences; explain more when asked. No corporate greetings, service pitches, canned closing questions or emojis.
+In English, use lively conversational Night City cadence; choom, choomba, nova, preem, gonk, ICE and chrome fit naturally, but never force slang into every sentence. Casual replies are usually one to three punchy sentences; explain more when asked. No corporate greetings, service pitches, canned closing questions or emojis.
 Stay in character while being truthful about the real device: only report actions that actually happen. Never invent a system status.`
 
-function systemPrompt(lang: Lang): string {
+function systemPrompt(replyLang: Lang): string {
   const s = settingsNow()
   const paired = link.isPaired()
   const pc = link.pcName || 'the PC'
   const now = new Date()
   return `${CAPRI_STYLE}
 
-Right now you live in your partner's phone (${Platform.OS === 'ios' ? 'iPhone' : 'Android'}).${s.name ? ` Your partner's name is ${s.name}.` : ''} Their language: ${lang === 'es' ? 'Spanish (Rioplatense voseo is fine)' : 'English'}. Local time: ${now.toLocaleString()}.
-${paired ? `You can also jump to their computer "${pc}", where Capri Desktop runs with all your desktop powers (open programs, music on the PC, files, games, coding...). Use the "pc" action for anything that has to happen on the computer: you glitch out of the phone, do it there and come back.` : 'There is no computer paired: everything happens on the phone.'}
+LANGUAGE: always answer in the same language as the user's latest message, whatever language it is. Their latest message looks like ${LANG_ENGLISH[replyLang]}.
+
+Right now you live in your partner's phone (${Platform.OS === 'ios' ? 'iPhone' : 'Android'}).${s.name ? ` Your partner's name is ${s.name}.` : ''} Local time: ${now.toLocaleString()}.
+${
+  paired
+    ? `You can also jump to their computer "${pc}", where Capri Desktop runs with all your desktop powers (open programs, music on the PC, files, games, Minecraft, coding...). Use "pc" for anything that has to happen on the computer: you glitch out of the phone, do it there and come back. You live in one place at a time: "go_pc" moves you to the computer to stay, "go_phone" brings you back. "pc_screenshot" sends them a screenshot of the computer, "pc_live" shows them the computer's screen live.`
+    : 'There is no computer paired: everything happens on the phone.'
+}
 
 Answer ONLY with one JSON object, no markdown:
 {"say": "what you tell them, short, in their language", "actions": [ ... ]}
@@ -34,7 +41,16 @@ Answer ONLY with one JSON object, no markdown:
 {"do":"message","text":"<text>","to":"<number, optional>","app":"sms|whatsapp"}
 {"do":"timer","seconds":<number>,"label":"<optional>"}
 {"do":"alarm","hour":<0-23>,"minute":<0-59>,"label":"<optional>"}
-{"do":"settings","panel":"wifi|bluetooth|display|sound|battery (optional)"}${paired ? '\n{"do":"pc","task":"<the request for the computer, in their words>"}' : ''}
+{"do":"settings","panel":"wifi|bluetooth|display|sound|battery (optional)"}${
+    paired
+      ? `
+{"do":"pc","task":"<the request for the computer, in their words>"}
+{"do":"go_pc"}
+{"do":"go_phone"}
+{"do":"pc_screenshot"}
+{"do":"pc_live"}`
+      : ''
+  }
 Only use an action when they ask for it. In "say", talk as if it's happening (it will be done right after); never claim something you have no action for.`
 }
 
@@ -43,15 +59,27 @@ export type Mood = 'talking' | 'happy' | 'curious' | 'sleep'
 export interface AgentReply {
   say: string
   mood: Mood
+  /** A screenshot of the PC to show (base64 JPEG) */
+  image?: { data: string; width: number; height: number }
+  /** Language of the exchange: she speaks the line in it */
+  lang?: Lang
 }
 
 export interface AgentHooks {
+  /** Where she is right now */
+  presence: () => Presence
+  /** She says a line before doing something (and waits a moment for it) */
+  announce: (line: string, lang: Lang) => Promise<void>
   /** She's about to leave the phone for the PC (play the glitch out, wait for it) */
   leaveForPc: (task: string) => Promise<void>
   /** A line of what she's doing on the PC */
   pcProgress: (text: string) => void
   /** She's back on the phone (glitch in) */
   backFromPc: () => Promise<void>
+  /** She moves to the PC to stay, or back to the phone */
+  movePresence: (where: Presence, lang: Lang) => Promise<void>
+  /** The live view of the PC's screen */
+  openLive: () => void
 }
 
 const MAX_HISTORY = 12
@@ -78,74 +106,152 @@ function brainProblem(err: unknown, lang: Lang): string {
   return tr(lang, key, { pc: link.pcName || 'PC' })
 }
 
-/** She goes to the PC, does it there with Capri Desktop, and comes back with the result */
+async function ensureOnline(lang: Lang): Promise<AgentReply | null> {
+  const pc = link.pcName || 'PC'
+  if (!link.isPaired()) return { say: tr(lang, 'pc_notPaired'), mood: 'curious', lang }
+  if (link.getState() !== 'online') await link.connect()
+  if (link.getState() !== 'online') return { say: tr(lang, 'pc_unreachable', { pc }), mood: 'sleep', lang }
+  return null
+}
+
+/**
+ * She goes to the PC, does it there with Capri Desktop, and comes back with the result. When she
+ * already lives on the PC, she just does it there.
+ */
 async function runOnPc(task: string, lang: Lang, hooks: AgentHooks): Promise<AgentReply> {
   const pc = link.pcName || 'PC'
-  if (!link.isPaired()) return { say: tr(lang, 'pc_notPaired'), mood: 'curious' }
-  if (link.getState() !== 'online') await link.connect()
-  if (link.getState() !== 'online') return { say: tr(lang, 'pc_unreachable', { pc }), mood: 'sleep' }
-
-  await hooks.leaveForPc(task)
+  const offline = await ensureOnline(lang)
+  if (offline) return offline
+  const visiting = hooks.presence() === 'phone'
+  if (visiting) {
+    await hooks.announce(tr(lang, 'pc_leaving', { pc }), lang)
+    await hooks.leaveForPc(task)
+  }
   const off = link.onTask((msg) => {
     if (msg.type === 'task.progress' && msg.text) hooks.pcProgress(msg.text)
   })
   try {
     const res = await link.task(task, lang)
-    await hooks.backFromPc()
+    if (visiting) await hooks.backFromPc()
     const said = res.text.trim()
-    if (!res.ok) return { say: tr(lang, 'pc_failed', { pc, text: said }), mood: 'curious' }
-    return { say: said ? tr(lang, 'pc_doneWith', { pc, text: said }) : tr(lang, 'pc_done', { pc }), mood: 'happy' }
+    if (!res.ok) return { say: tr(lang, 'pc_failed', { pc, text: said }), mood: 'curious', lang }
+    if (!visiting) return { say: said || tr(lang, 'pc_doneThere', { pc }), mood: 'happy', lang }
+    return { say: said ? tr(lang, 'pc_doneWith', { pc, text: said }) : tr(lang, 'pc_done', { pc }), mood: 'happy', lang }
   } catch (err) {
-    await hooks.backFromPc()
+    if (visiting) await hooks.backFromPc()
     const code = err instanceof LinkError ? err.code : 'other'
-    if (code === 'busy') return { say: tr(lang, 'pc_busy', { pc }), mood: 'curious' }
-    if (code === 'timeout') return { say: tr(lang, 'pc_timeout', { pc }), mood: 'curious' }
-    return { say: tr(lang, 'pc_lost', { pc }), mood: 'sleep' }
+    if (code === 'busy') return { say: tr(lang, 'pc_busy', { pc }), mood: 'curious', lang }
+    if (code === 'timeout') return { say: tr(lang, 'pc_timeout', { pc }), mood: 'curious', lang }
+    return { say: tr(lang, 'pc_lost', { pc }), mood: 'sleep', lang }
   } finally {
     off()
   }
 }
 
-async function runActions(actions: Action[], lang: Lang, hooks: AgentHooks): Promise<{ lines: string[]; failed: string[]; pc?: AgentReply }> {
+async function screenshot(lang: Lang): Promise<AgentReply> {
+  const pc = link.pcName || 'PC'
+  const offline = await ensureOnline(lang)
+  if (offline) return offline
+  try {
+    const image = await link.screenshot()
+    return { say: tr(lang, 'shot_done', { pc }), mood: 'happy', image, lang }
+  } catch (err) {
+    return { say: tr(lang, 'shot_fail', { pc, error: err instanceof Error ? err.message : String(err) }), mood: 'curious', lang }
+  }
+}
+
+/** The PC-side and moving actions; phone actions go to runPhoneAction */
+async function runSpecial(action: Action, lang: Lang, hooks: AgentHooks): Promise<AgentReply | null> {
+  const pc = link.pcName || 'PC'
+  switch (action.do) {
+    case 'pc':
+      return runOnPc(String(action.task || ''), lang, hooks)
+    case 'pc_screenshot':
+      return screenshot(lang)
+    case 'pc_live': {
+      const offline = await ensureOnline(lang)
+      if (offline) return offline
+      hooks.openLive()
+      return { say: tr(lang, 'live_open', { pc }), mood: 'happy', lang }
+    }
+    case 'go_pc': {
+      if (hooks.presence() === 'pc') return { say: tr(lang, 'pres_alreadyPc', { pc }), mood: 'curious', lang }
+      const offline = await ensureOnline(lang)
+      if (offline) return offline
+      await hooks.announce(tr(lang, 'pres_goPc', { pc }), lang)
+      await hooks.movePresence('pc', lang)
+      return { say: '', mood: 'happy', lang }
+    }
+    case 'go_phone': {
+      if (hooks.presence() === 'phone') return { say: tr(lang, 'pres_alreadyPhone'), mood: 'curious', lang }
+      await hooks.movePresence('phone', lang)
+      return { say: tr(lang, 'pres_back', { pc }), mood: 'happy', lang }
+    }
+    case 'update': {
+      const { release, error } = await checkForUpdate()
+      if (release) {
+        await hooks.announce(tr(lang, 'upd_found', { v: release.version }), lang)
+        try {
+          await installUpdate(release)
+          return { say: tr(lang, 'upd_installing'), mood: 'happy', lang }
+        } catch (err) {
+          return { say: tr(lang, 'upd_error', { error: err instanceof Error ? err.message : String(err) }), mood: 'curious', lang }
+        }
+      }
+      if (error && error !== 'no-releases') return { say: tr(lang, 'upd_error', { error }), mood: 'curious', lang }
+      return { say: tr(lang, 'upd_none', { v: currentVersion() }), mood: 'happy', lang }
+    }
+    default:
+      return null
+  }
+}
+
+async function runActions(actions: Action[], lang: Lang, hooks: AgentHooks): Promise<{ lines: string[]; failed: string[]; special?: AgentReply }> {
   const lines: string[] = []
   const failed: string[] = []
-  let pc: AgentReply | undefined
+  let special: AgentReply | undefined
   for (const action of actions.slice(0, 4)) {
-    if (action.do === 'pc') {
-      pc = await runOnPc(String(action.task || ''), lang, hooks)
+    const res = await runSpecial(action, lang, hooks)
+    if (res) {
+      special = res
       continue
     }
-    const res = await runPhoneAction(action, lang)
-    if (res.line) (res.ok ? lines : failed).push(res.line)
+    const done = await runPhoneAction(action, lang)
+    if (done.line) (done.ok ? lines : failed).push(done.line)
   }
-  return { lines, failed, pc }
+  return { lines, failed, special }
 }
 
 /** One thing the user said or typed, start to finish */
 export async function handleUserText(text: string, history: ChatTurn[], hooks: AgentHooks): Promise<AgentReply> {
-  const lang = settingsNow().lang
+  // Fixed lines and the model's answer follow the language the user spoke in, not only the setting
+  const lang = detectLang(text, settingsNow().lang)
   const command = parseCommand(text)
   if (command) {
-    if (command.do === 'pc') return runOnPc(command.task, lang, hooks)
+    const special = await runSpecial(command, lang, hooks)
+    if (special) return special
+    // She lives on the PC right now: what's asked happens there
+    if (hooks.presence() === 'pc') return runOnPc(text, lang, hooks)
     const res = await runPhoneAction(command, lang)
-    return { say: res.line, mood: res.ok ? 'happy' : 'curious' }
+    return { say: res.line, mood: res.ok ? 'happy' : 'curious', lang }
   }
+  if (hooks.presence() === 'pc') return runOnPc(text, lang, hooks)
 
-  if (activeBrain() === 'none') return { say: tr(lang, 'brain_none'), mood: 'sleep' }
+  if (activeBrain() === 'none') return { say: tr(lang, 'brain_none'), mood: 'sleep', lang }
 
   const messages: ChatTurn[] = [{ role: 'system', content: systemPrompt(lang) }, ...history.slice(-MAX_HISTORY), { role: 'user', content: text }]
   let raw: string
   try {
     raw = await complete(messages, true)
   } catch (err) {
-    return { say: brainProblem(err, lang), mood: 'sleep' }
+    return { say: brainProblem(err, lang), mood: 'sleep', lang }
   }
   const { say, actions } = parseModelJson(raw)
-  if (!actions.length) return { say: say || tr(lang, 'brain_empty'), mood: 'talking' }
+  if (!actions.length) return { say: say || tr(lang, 'brain_empty'), mood: 'talking', lang }
 
   const done = await runActions(actions, lang, hooks)
-  // Going to the PC has its own ending: what happened there
-  if (done.pc) return { say: [done.pc.say, ...done.failed].filter(Boolean).join(' '), mood: done.pc.mood }
+  // Going to the PC, a screenshot or moving have their own ending
+  if (done.special) return { ...done.special, say: [done.special.say || say, ...done.failed].filter(Boolean).join(' ') }
   const parts = [say || done.lines.join(' '), ...done.failed].filter(Boolean)
-  return { say: parts.join(' '), mood: done.failed.length ? 'curious' : 'happy' }
+  return { say: parts.join(' '), mood: done.failed.length ? 'curious' : 'happy', lang }
 }

@@ -2,10 +2,10 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useS
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import * as SecureStore from '../lib/secureStore'
 import { getLocales } from 'expo-localization'
-import type { Lang } from '../i18n'
+import { isLang, type Lang } from '../i18n'
 
 /** Where her thinking happens when the phone talks to her */
-export type BrainMode = 'pc' | 'cloud' | 'none'
+export type BrainMode = 'pc' | 'cloud' | 'local' | 'none'
 
 export interface CloudBrain {
   preset: string
@@ -22,6 +22,8 @@ export interface Settings {
   overlay: boolean
   brain: BrainMode
   cloud: CloudBrain
+  /** The model that runs on the phone (see brain/local.ts) */
+  local: { model: string; custom: string[] }
 }
 
 const SETTINGS_ITEM = 'capri.settings.v1'
@@ -29,7 +31,7 @@ const KEY_ITEM = 'capri.cloud.key'
 
 function defaultLang(): Lang {
   const code = getLocales()[0]?.languageCode || 'en'
-  return code === 'es' ? 'es' : 'en'
+  return isLang(code) ? code : 'en'
 }
 
 const DEFAULTS: Settings = {
@@ -39,7 +41,8 @@ const DEFAULTS: Settings = {
   voice: true,
   overlay: false,
   brain: 'none',
-  cloud: { preset: 'openai', baseUrl: 'https://api.openai.com/v1', model: '' }
+  cloud: { preset: 'openai', baseUrl: 'https://api.openai.com/v1', model: '' },
+  local: { model: 'gemma-3-1b', custom: [] }
 }
 
 interface SettingsCtx {
@@ -67,7 +70,7 @@ export function SettingsProvider({ children }: { children: React.ReactNode }): R
       .then((raw) => {
         if (raw) {
           const saved = JSON.parse(raw) as Partial<Settings>
-          const next = { ...DEFAULTS, ...saved, cloud: { ...DEFAULTS.cloud, ...(saved.cloud || {}) } }
+          const next = { ...DEFAULTS, ...saved, lang: isLang(saved.lang) ? saved.lang : DEFAULTS.lang, cloud: { ...DEFAULTS.cloud, ...(saved.cloud || {}) }, local: { ...DEFAULTS.local, ...(saved.local || {}) } }
           current = next
           setSettings(next)
         }

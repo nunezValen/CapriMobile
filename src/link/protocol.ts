@@ -57,11 +57,20 @@ export type PhoneMessage =
   | { type: 'ping' }
   /** Forget this phone */
   | { type: 'unpair' }
+  /** Say this with her real voice (whatever engine Capri Desktop uses): answered with speak.audio */
+  | { type: 'speak'; id: string; text: string; lang?: string }
+  /** A screenshot of the PC: answered with screenshot.image */
+  | { type: 'screenshot'; id: string }
+  /** Watch the PC live: screen.frame every so often until screen.stop */
+  | { type: 'screen.start'; fps?: number }
+  | { type: 'screen.stop' }
+  /** Where Capri is now: she lives in one place at a time and moves when asked */
+  | { type: 'presence'; where: Presence; lang?: string }
 
 /** What the PC answers or pushes */
 export type PcMessage =
   | { type: 'paired'; pcName: string }
-  | { type: 'welcome'; pcName: string; userName?: string; lang?: string }
+  | { type: 'welcome'; pcName: string; userName?: string; lang?: string; presence?: Presence; voice?: VoiceShare }
   | { type: 'chat.reply'; id: string; text: string }
   /** She arrived on the PC and is working on it */
   | { type: 'task.started'; id: string }
@@ -71,6 +80,13 @@ export type PcMessage =
   | { type: 'task.done'; id: string; ok: boolean; text: string }
   | { type: 'pong' }
   | { type: 'error'; code: LinkErrorCode; id?: string; detail?: string }
+  /** base64 audio of the line, in her voice */
+  | { type: 'speak.audio'; id: string; data: string; mime: string }
+  /** base64 JPEG */
+  | { type: 'screenshot.image'; id: string; data: string; width: number; height: number }
+  | { type: 'screen.frame'; data: string; width: number; height: number }
+  /** She moved (the user told her on the PC: "go to my phone") */
+  | { type: 'presence'; where: Presence }
 
 export type LinkErrorCode =
   | 'not-paired'
@@ -81,8 +97,23 @@ export type LinkErrorCode =
   | 'brain'
   | 'bad-message'
   | 'version'
+  | 'voice'
+  | 'screen'
 
 export type LinkMessage = PhoneMessage | PcMessage
+
+/** Where Capri is: on the phone or on the PC (never both) */
+export type Presence = 'phone' | 'pc'
+
+/**
+ * Her voice settings from Capri Desktop, so the phone sounds the same when the PC is off. Sent only
+ * inside the sealed link, to a paired phone.
+ */
+export interface VoiceShare {
+  provider: string
+  edge?: { voice: string; voiceEs?: string; pitch?: string; rate?: string }
+  fish?: { apiKey: string; referenceId?: string; model?: string; latency?: string }
+}
 
 /** What the QR on the PC encodes */
 export interface PairInvite {

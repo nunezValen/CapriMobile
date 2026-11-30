@@ -3,12 +3,16 @@ import { AppState, Platform, View } from 'react-native'
 import { StatusBar } from 'expo-status-bar'
 import * as SplashScreen from 'expo-splash-screen'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
+import { KeyboardProvider } from 'react-native-keyboard-controller'
 import { useFonts } from 'expo-font'
 import { Rajdhani_500Medium, Rajdhani_600SemiBold, Rajdhani_700Bold } from '@expo-google-fonts/rajdhani'
 import { ShareTechMono_400Regular } from '@expo-google-fonts/share-tech-mono'
-import { canDrawOverlays, overlaySupported, startOverlay, stopOverlay } from './modules/capri-apps'
+import { canDrawOverlays, onOverlayLine, overlaySupported, startOverlay, stopOverlay } from './modules/capri-apps'
+import { getPresence, onPresenceChange } from './src/store/presence'
+import { loadVoiceShare, speakLine } from './src/voice/voice'
+import { overlayLines } from './src/capri/overlayLines'
 import { link } from './src/link/client'
-import { SettingsProvider, useSettings } from './src/store/settings'
+import { settingsNow, SettingsProvider, useSettings } from './src/store/settings'
 import { Boot } from './src/screens/Boot'
 import { Home } from './src/screens/Home'
 import { SettingsScreen } from './src/screens/SettingsScreen'
@@ -26,6 +30,7 @@ function Root(): React.JSX.Element {
   const [booted, setBooted] = useState(false)
 
   useEffect(() => {
+    void loadVoiceShare()
     link
       .init()
       .catch(() => undefined)
@@ -43,7 +48,8 @@ function Root(): React.JSX.Element {
     if (AppState.currentState === 'active') link.start()
     const sub = AppState.addEventListener('change', (s) => {
       if (s === 'active') link.start()
-      else if (s === 'background') link.stop()
+      // Floating over other apps she's still "in the phone": the link to the PC stays up (her voice, moving)
+      else if (s === 'background' && !(settingsNow().overlay && overlaySupported && canDrawOverlays())) link.stop()
     })
     return () => sub.remove()
   }, [linkReady])
@@ -56,11 +62,21 @@ function Root(): React.JSX.Element {
         stopOverlay()
         return
       }
-      startOverlay(settings.lang, settings.name, settings.voice, state !== 'active')
+      // Only where she lives: when she's on the PC the phone has no Capri floating around
+      startOverlay(settings.lang, settings.name, settings.voice, state !== 'active' && getPresence() === 'phone', overlayLines(settings.lang))
     }
     sync(AppState.currentState ?? 'active')
     const sub = AppState.addEventListener('change', sync)
-    return () => sub.remove()
+    const offPresence = onPresenceChange(() => sync(AppState.currentState ?? 'active'))
+    // What she says while floating, in her real voice
+    const offLine = onOverlayLine((text) => {
+      if (settingsNow().voice) void speakLine(text, settings.lang)
+    })
+    return () => {
+      sub.remove()
+      offPresence()
+      offLine()
+    }
   }, [ready, settings.overlay, settings.setupDone, settings.lang, settings.name, settings.voice])
 
   useEffect(() => {
@@ -93,7 +109,7 @@ export default function App(): React.JSX.Element | null {
       </SettingsProvider>
     </SafeAreaProvider>
   )
-  if (Platform.OS !== 'web') return app
+  if (Platform.OS !== 'web') return <KeyboardProvider>{app}</KeyboardProvider>
   // Browser preview: the app in a phone-sized frame
   return (
     <View style={{ flex: 1, backgroundColor: '#050304', alignItems: 'center', justifyContent: 'center' }}>

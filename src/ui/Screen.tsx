@@ -1,5 +1,6 @@
 import React from 'react'
-import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, View } from 'react-native'
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native'
+import { KeyboardAvoidingView } from 'react-native-keyboard-controller'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { cp, fonts } from '../theme'
 import { CpLabel, CpRule, Scanlines } from './Cp'
@@ -16,7 +17,8 @@ export function Screen({ tag, right, onBack, children }: Props): React.JSX.Eleme
   return (
     <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
       <Scanlines />
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      {/* Android draws edge to edge, so the window no longer shrinks for the keyboard: the chat bar is lifted here */}
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding" enabled={Platform.OS !== 'web'}>
         <View style={styles.bar}>
           <Pressable onPress={onBack} disabled={!onBack} hitSlop={12} style={styles.barLeft}>
             {onBack && <Text style={styles.back}>{'<'}</Text>}

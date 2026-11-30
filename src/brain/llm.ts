@@ -1,6 +1,7 @@
 import { link } from '../link/client'
 import type { ChatTurn } from '../link/protocol'
 import { cloudKeyNow, settingsNow } from '../store/settings'
+import { findModel, isDownloaded, localChat, type LocalModel } from './local'
 
 /** The same cloud providers Capri Desktop offers (LlmProviderForm), all OpenAI-compatible */
 export const CLOUD_PRESETS: { id: string; label: string; baseUrl: string }[] = [
@@ -78,13 +79,24 @@ async function cloudChat(messages: ChatTurn[], json: boolean): Promise<string> {
 }
 
 /** Which brain answers right now: the paired PC when it's reachable, else the cloud key, else none */
-export function activeBrain(): 'pc' | 'cloud' | 'none' {
+function localReady(): LocalModel | null {
+  const m = findModel(settingsNow().local.model)
+  return m && isDownloaded(m.url) ? m : null
+}
+
+/**
+ * Which brain answers now: the one chosen, and when it's the PC's and the PC is off, whatever else is
+ * ready on the phone (the local model first: it needs no internet)
+ */
+export function activeBrain(): 'pc' | 'cloud' | 'local' | 'none' {
   const s = settingsNow()
   const cloudReady = !!s.cloud.model && !!normalizeBase(s.cloud.baseUrl)
-  if (s.brain === 'pc' && link.isPaired()) return link.getState() === 'online' || !cloudReady ? 'pc' : 'cloud'
+  const local = !!localReady()
+  if (s.brain === 'local' && local) return 'local'
   if (s.brain === 'cloud' && cloudReady) return 'cloud'
-  if (link.isPaired()) return 'pc'
-  return cloudReady ? 'cloud' : 'none'
+  if (s.brain === 'pc' && link.isPaired()) return link.getState() === 'online' ? 'pc' : local ? 'local' : cloudReady ? 'cloud' : 'pc'
+  if (link.isPaired() && link.getState() === 'online') return 'pc'
+  return local ? 'local' : cloudReady ? 'cloud' : link.isPaired() ? 'pc' : 'none'
 }
 
 export async function complete(messages: ChatTurn[], json = false): Promise<string> {
@@ -99,6 +111,15 @@ export async function complete(messages: ChatTurn[], json = false): Promise<stri
       return await link.chat(messages, json)
     } catch (err) {
       throw new BrainFailure('pc-offline', String(err))
+    }
+  }
+  if (brain === 'local') {
+    const m = localReady()
+    if (!m) throw new BrainFailure('no-brain')
+    try {
+      return await localChat(m, messages, json)
+    } catch (err) {
+      throw new BrainFailure('model', String(err))
     }
   }
   return cloudChat(messages, json)
