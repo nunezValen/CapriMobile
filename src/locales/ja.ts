@@ -136,6 +136,8 @@ export const ja: Partial<Record<MessageKey, string>> = {
   set_about: 'アプリについて',
   set_aboutText: 'Capri Mobile {version}。Capri Desktop by nunezValen。',
   set_reset: 'アプリをリセット',
+  set_sendPc: "CapriをPCに送る",
+  set_bringPhone: "Capriをスマホに戻す",
   upd_check: 'アップデートを確認',
   upd_checking: '確認中...',
   upd_none: 'もう最新バージョンだよ（{v}）。',

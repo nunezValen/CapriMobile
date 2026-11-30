@@ -72,6 +72,10 @@ class CapriOverlayService : Service() {
   private var root: FrameLayout? = null
   private var sprite: ImageView? = null
   private var bubble: TextView? = null
+  /** The ✕ at the bottom while she's dragged: dropped on it, she closes */
+  private var closeTarget: TextView? = null
+  private lateinit var closeParams: WindowManager.LayoutParams
+  private var overClose = false
   private lateinit var spriteParams: WindowManager.LayoutParams
   private lateinit var bubbleParams: WindowManager.LayoutParams
   private val drawables = HashMap<String, Drawable>()
@@ -139,10 +143,12 @@ class CapriOverlayService : Service() {
     try {
       root?.let { wm.removeView(it) }
       bubble?.let { wm.removeView(it) }
+      closeTarget?.let { wm.removeView(it) }
     } catch (_: Exception) {
     }
     root = null
     bubble = null
+    closeTarget = null
     super.onDestroy()
   }
 
@@ -211,9 +217,34 @@ class CapriOverlayService : Service() {
     ).apply { gravity = Gravity.TOP or Gravity.START }
     wm.addView(text, bubbleParams)
 
+    val closeSize = dp(64f)
+    val close = TextView(this).apply {
+      setText("✕")
+      gravity = Gravity.CENTER
+      setTextColor(Color.parseColor("#FF5F57"))
+      setTextSize(TypedValue.COMPLEX_UNIT_SP, 24f)
+      background = GradientDrawable().apply {
+        shape = GradientDrawable.OVAL
+        setColor(Color.parseColor("#E6110A0B"))
+        setStroke(dp(2f), Color.parseColor("#FF5F57"))
+      }
+      visibility = View.GONE
+    }
+    closeParams = WindowManager.LayoutParams(
+      closeSize, closeSize, overlayType(),
+      WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE,
+      PixelFormat.TRANSLUCENT
+    ).apply {
+      gravity = Gravity.TOP or Gravity.START
+      x = screenW / 2 - closeSize / 2
+      y = screenH - closeSize - dp(96f)
+    }
+    wm.addView(close, closeParams)
+
     root = frame
     sprite = image
     bubble = text
+    closeTarget = close
     setMood("standing")
   }
 
@@ -372,12 +403,23 @@ class CapriOverlayService : Service() {
             walker = null
             face(false)
             setMood("curious")
+            showClose(true)
           }
-          if (dragging) moveTo(startX + dx.toInt(), startY + dy.toInt())
+          if (dragging) {
+            moveTo(startX + dx.toInt(), startY + dy.toInt())
+            updateCloseHover()
+          }
         }
         MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
           if (dragging) {
             dragging = false
+            val close = overClose
+            showClose(false)
+            if (close) {
+              // Dropped on the ✕: she's gone until the app is opened and left again
+              stopSelf()
+              return true
+            }
             setMood("standing")
             talkingUntil = System.currentTimeMillis() + 2500
           } else if (e.actionMasked == MotionEvent.ACTION_UP) {
@@ -388,6 +430,29 @@ class CapriOverlayService : Service() {
       return true
     }
   } }
+
+  private fun showClose(show: Boolean) {
+    val close = closeTarget ?: return
+    overClose = false
+    close.scaleX = 1f
+    close.scaleY = 1f
+    close.visibility = if (show) View.VISIBLE else View.GONE
+  }
+
+  /** Near the ✕ it grows and fills: let go there and she closes */
+  private fun updateCloseHover() {
+    val close = closeTarget ?: return
+    val cx = spriteParams.x + size / 2f
+    val cy = spriteParams.y + size / 2f
+    val tx = closeParams.x + closeParams.width / 2f
+    val ty = closeParams.y + closeParams.height / 2f
+    val near = Math.hypot((cx - tx).toDouble(), (cy - ty).toDouble()) < dp(120f)
+    if (near == overClose) return
+    overClose = near
+    close.animate().scaleX(if (near) 1.3f else 1f).scaleY(if (near) 1.3f else 1f).setDuration(120).start()
+    (close.background as? GradientDrawable)?.setColor(Color.parseColor(if (near) "#FF5F57" else "#E6110A0B"))
+    close.setTextColor(Color.parseColor(if (near) "#140808" else "#FF5F57"))
+  }
 
   private fun openApp() {
     val intent = packageManager.getLaunchIntentForPackage(packageName) ?: return

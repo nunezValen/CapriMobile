@@ -25,7 +25,7 @@ LANGUAGE: always answer in the same language as the user's latest message, whate
 Right now you live in your partner's phone (${Platform.OS === 'ios' ? 'iPhone' : 'Android'}).${s.name ? ` Your partner's name is ${s.name}.` : ''} Local time: ${now.toLocaleString()}.
 ${
   paired
-    ? `You can also jump to their computer "${pc}", where Capri Desktop runs with all your desktop powers (open programs, music on the PC, files, games, Minecraft, coding...). Use "pc" for anything that has to happen on the computer: you glitch out of the phone, do it there and come back. You live in one place at a time: "go_pc" moves you to the computer to stay, "go_phone" brings you back. "pc_screenshot" sends them a screenshot of the computer, "pc_live" shows them the computer's screen live.`
+    ? `You can also jump to their computer "${pc}", where Capri Desktop runs with all your desktop powers (open programs, music on the PC, files, games, Minecraft, coding...). Use "pc" for anything that has to happen on the computer: you glitch out of the phone, do it there and come back. You live in one place at a time: "go_pc" moves you to the computer to stay, "go_phone" brings you back. "pc_screenshot" sends them a screenshot of the computer, "pc_live" shows them the computer's screen live. You CAN see their computer's screen this way: when they ask what's on it, to see it or to watch it, use one of those, never say you can't.`
     : 'There is no computer paired: everything happens on the phone.'
 }
 

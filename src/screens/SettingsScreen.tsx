@@ -3,6 +3,7 @@ import { Alert, AppState, ScrollView, StyleSheet, Text, View } from 'react-nativ
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { canDrawOverlays, hasUsageAccess, openOverlaySettings, openUsageSettings, overlaySupported } from '../../modules/capri-apps'
 import { link, type LinkState } from '../link/client'
+import { getPresence, onPresenceChange, setPresence } from '../store/presence'
 import { checkForUpdate, currentVersion, installUpdate } from '../update/updater'
 import { useSettings } from '../store/settings'
 import { LANG_NAMES, LANGS as LANG_LIST, useT, type Lang } from '../i18n'
@@ -25,6 +26,8 @@ export function SettingsScreen({ onClose, onReset }: { onClose: () => void; onRe
   const [name, setName] = useState(settings.name)
   const [linkState, setLinkState] = useState<LinkState>(link.getState())
   useEffect(() => link.onState(setLinkState), [])
+  const [presence, setPresenceState] = useState(getPresence())
+  useEffect(() => onPresenceChange(setPresenceState), [])
   // The permissions are granted in Android's settings: read them again when the user comes back
   const [perms, setPerms] = useState({ overlay: canDrawOverlays(), usage: hasUsageAccess() })
   useEffect(() => {
@@ -157,6 +160,19 @@ export function SettingsScreen({ onClose, onReset }: { onClose: () => void; onRe
                   </Text>
                 )}
               </CpFrame>
+              {linkState === 'online' && (
+                <CpButton
+                  small
+                  label={presence === 'pc' ? t('set_bringPhone') : t('set_sendPc')}
+                  onPress={() => {
+                    const where = presence === 'pc' ? 'phone' : 'pc'
+                    try {
+                      link.setPresence(where, settings.lang)
+                    } catch {}
+                    setPresence(where)
+                  }}
+                />
+              )}
               <View style={styles.row}>
                 <CpButton small ghost={paired} label={t('set_pairNew')} onPress={() => setSub('pair')} style={{ flex: 1 }} />
                 {paired && <CpButton small ghost label={t('set_unpair')} onPress={confirmUnpair} style={{ flex: 1 }} />}

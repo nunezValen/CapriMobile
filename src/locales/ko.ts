@@ -136,6 +136,8 @@ export const ko: Partial<Record<MessageKey, string>> = {
   set_about: '정보',
   set_aboutText: 'Capri Mobile {version}. Capri Desktop by nunezValen.',
   set_reset: '앱 초기화',
+  set_sendPc: "Capri를 PC로 보내기",
+  set_bringPhone: "Capri를 휴대폰으로 데려오기",
   upd_check: '업데이트 확인',
   upd_checking: '확인 중...',
   upd_none: '이미 최신 버전이야 ({v}).',

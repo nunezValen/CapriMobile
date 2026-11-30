@@ -136,6 +136,8 @@ export const zh: Partial<Record<MessageKey, string>> = {
   set_about: '关于',
   set_aboutText: 'Capri Mobile {version}。Capri Desktop by nunezValen。',
   set_reset: '重置应用',
+  set_sendPc: "把 Capri 送到电脑",
+  set_bringPhone: "把 Capri 带回手机",
   upd_check: '检查更新',
   upd_checking: '检查中...',
   upd_none: '我已经是最新版本了（{v}）。',

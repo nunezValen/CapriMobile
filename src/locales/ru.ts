@@ -136,6 +136,8 @@ export const ru: Partial<Record<MessageKey, string>> = {
   set_about: 'О приложении',
   set_aboutText: 'Capri Mobile {version}. Capri Desktop от nunezValen.',
   set_reset: 'Сбросить приложение',
+  set_sendPc: "Отправить Capri на ПК",
+  set_bringPhone: "Вернуть Capri в телефон",
   upd_check: 'Проверить обновления',
   upd_checking: 'Проверяю...',
   upd_none: 'У меня уже последняя версия ({v}).',

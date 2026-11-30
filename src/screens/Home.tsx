@@ -63,6 +63,12 @@ export function Home({ onSettings }: { onSettings: () => void }): React.JSX.Elem
   const [live, setLive] = useState(false)
   const [viewing, setViewing] = useState<LogLine['image'] | null>(null)
   useEffect(() => onPresenceChange(setPresenceState), [])
+  // Moved from somewhere else (Settings, the PC): she glitches out of or into the phone to match
+  const phaseRef = useRef<CapriPhase>('here')
+  useEffect(() => {
+    if (presence === 'pc' && phaseRef.current === 'here') void glitchOut()
+    if (presence === 'phone' && phaseRef.current === 'gone') void glitchIn()
+  }, [presence])
 
   const history = useRef<ChatTurn[]>([])
   const nextId = useRef(1)
@@ -77,7 +83,8 @@ export function Home({ onSettings }: { onSettings: () => void }): React.JSX.Elem
     return () => clearTimeout(id)
   }, [mood])
 
-  const capriSize = Math.min(width * 0.72, 320)
+  // Smaller than before: the chat below is the main thing now
+  const capriSize = Math.min(width * 0.5, 220)
   const nameVar = settings.name ? `, ${settings.name}` : ''
 
   const addLog = (who: LogLine['who'], line: string, image?: LogLine['image']): void => {
@@ -93,7 +100,13 @@ export function Home({ onSettings }: { onSettings: () => void }): React.JSX.Elem
         setSay(line)
         addLog('her', line)
         restMood.current = after
-        playSfx('blip', 0.35)
+        // She lives on the PC: the phone only shows what she says there, it doesn't speak
+        if (getPresence() === 'pc') {
+          setTimeout(resolve, 300)
+          return
+        }
+        // Her real voice, or the blip sound when the voice is off (never both)
+        if (!settings.voice) playSfx('blip', 0.35)
         if (settings.voice) {
           setMood('talking')
           void speak(line, lang ?? settings.lang, () => {
@@ -127,6 +140,10 @@ export function Home({ onSettings }: { onSettings: () => void }): React.JSX.Elem
       phaseWaiter.current = { phase: target, resolve }
     })
 
+  useEffect(() => {
+    phaseRef.current = phase
+  }, [phase])
+
   const onPhaseDone = (done: CapriPhase): void => {
     if (done === 'leaving') setPhase('gone')
     if (done === 'arriving') setPhase('here')
@@ -139,6 +156,7 @@ export function Home({ onSettings }: { onSettings: () => void }): React.JSX.Elem
 
   /** She moves out of or into the phone, with the glitch */
   const glitchOut = async (): Promise<void> => {
+    phaseRef.current = 'leaving'
     stopSpeaking()
     setSay('')
     setMood('standing')
@@ -148,6 +166,7 @@ export function Home({ onSettings }: { onSettings: () => void }): React.JSX.Elem
     await left
   }
   const glitchIn = async (): Promise<void> => {
+    phaseRef.current = 'arriving'
     const back = waitPhase('arriving')
     setPhase('arriving')
     await back
@@ -195,8 +214,8 @@ export function Home({ onSettings }: { onSettings: () => void }): React.JSX.Elem
   const hooks: AgentHooks = {
     presence: getPresence,
     announce: async (line, lang) => {
-      // Said in full before she goes (cut short after a few seconds so nothing waits forever)
-      await Promise.race([sayLine(line, 'standing', lang), new Promise<void>((done) => setTimeout(done, 4500))])
+      // Said in full before she goes (the voice takes a moment to be made; only a stuck one is cut)
+      await Promise.race([sayLine(line, 'standing', lang), new Promise<void>((done) => setTimeout(done, 15000))])
     },
     movePresence: async (where, lang) => {
       if (where === 'pc') {
@@ -276,11 +295,10 @@ export function Home({ onSettings }: { onSettings: () => void }): React.JSX.Elem
   useEffect(() => {
     const id = setTimeout(() => logScroll.current?.scrollToEnd({ animated: true }), 60)
     return () => clearTimeout(id)
-  }, [log.length])
+  }, [log.length, busy, mic.listening])
 
   const away = phase === 'gone' || phase === 'leaving'
   const livesOnPc = presence === 'pc'
-  const shown = mic.listening ? mic.partial || t('home_listening') : say
   const pcName = link.pcName || 'PC'
 
   return (
@@ -310,29 +328,40 @@ export function Home({ onSettings }: { onSettings: () => void }): React.JSX.Elem
           )}
         </View>
 
-        {!!shown && !away && (
-          <CpFrame tone="active" marker style={styles.bubble}>
-            <CpLabel style={{ color: mic.listening ? cp.yellow : cp.redDim }}>{mic.listening ? '// mic' : '// capri'}</CpLabel>
-            <Text style={[styles.bubbleText, mic.listening && { color: cp.muted }]} numberOfLines={6}>
-              {shown}
-            </Text>
-          </CpFrame>
-        )}
       </View>
 
-      <ScrollView ref={logScroll} style={styles.log} contentContainerStyle={{ paddingHorizontal: 20, paddingVertical: 8, gap: 6 }}>
+      {/* The chat: her messages on the left in red, yours on the right in cyan */}
+      <ScrollView ref={logScroll} style={styles.log} contentContainerStyle={styles.chat}>
         {log.length <= 1 && <Text style={styles.tip}>{t(link.isPaired() ? 'tip_pc' : 'tip_phone')}</Text>}
-        {log.slice(0, livesOnPc ? undefined : -1).map((l) =>
-          l.image ? (
-            <Pressable key={l.id} onPress={() => setViewing(l.image)}>
-              <Image source={{ uri: l.image.uri }} style={[styles.shot, { aspectRatio: l.image.width / Math.max(1, l.image.height) }]} contentFit="contain" />
-            </Pressable>
-          ) : (
-            <Text key={l.id} style={[styles.logLine, l.who === 'me' ? styles.logMe : styles.logHer]}>
-              <Text style={styles.logWho}>{l.who === 'me' ? '> ' : 'C: '}</Text>
-              {l.text}
-            </Text>
-          )
+        {log.map((l) => (
+          <View key={l.id} style={[styles.row, l.who === 'me' ? styles.rowMe : styles.rowHer]}>
+            <CpFrame tone={l.who === 'me' ? 'user' : 'active'} cut={9} style={[styles.msg, l.image && styles.msgImage]}>
+              <CpLabel style={{ color: l.who === 'me' ? cp.cyan : cp.redDim }}>{l.who === 'me' ? '// you' : '// capri'}</CpLabel>
+              {l.image ? (
+                <Pressable onPress={() => setViewing(l.image)}>
+                  <Image source={{ uri: l.image.uri }} style={[styles.shot, { aspectRatio: l.image.width / Math.max(1, l.image.height) }]} contentFit="contain" />
+                </Pressable>
+              ) : (
+                <Text style={[styles.msgText, l.who === 'me' && styles.msgTextMe]}>{l.text}</Text>
+              )}
+            </CpFrame>
+          </View>
+        ))}
+        {mic.listening && (
+          <View style={[styles.row, styles.rowMe]}>
+            <CpFrame tone="user" cut={9} style={styles.msg}>
+              <CpLabel style={{ color: cp.yellow }}>// mic</CpLabel>
+              <Text style={[styles.msgText, { color: cp.muted }]}>{mic.partial || t('home_listening')}</Text>
+            </CpFrame>
+          </View>
+        )}
+        {busy && !mic.listening && (
+          <View style={[styles.row, styles.rowHer]}>
+            <CpFrame tone="idle" cut={9} style={styles.msg}>
+              <CpLabel>// capri</CpLabel>
+              <ActivityIndicator color={cp.red} size="small" style={{ alignSelf: 'flex-start', marginTop: 4 }} />
+            </CpFrame>
+          </View>
         )}
       </ScrollView>
 
@@ -521,6 +550,14 @@ const styles = StyleSheet.create({
   bubble: { alignSelf: 'stretch', paddingVertical: 10, paddingLeft: 18, paddingRight: 14, gap: 4 },
   bubbleText: { fontFamily: fonts.ui, fontSize: 18, lineHeight: 23, color: cp.text },
   log: { flex: 1, marginTop: 6 },
+  chat: { paddingHorizontal: 14, paddingVertical: 8, gap: 10 },
+  row: { flexDirection: 'row' },
+  rowHer: { justifyContent: 'flex-start', paddingRight: 44 },
+  rowMe: { justifyContent: 'flex-end', paddingLeft: 44 },
+  msg: { paddingVertical: 8, paddingHorizontal: 12, gap: 3, maxWidth: '100%' },
+  msgImage: { width: '100%' },
+  msgText: { fontFamily: fonts.ui, fontSize: 16, lineHeight: 21, color: cp.text },
+  msgTextMe: { color: '#d7fbff' },
   tip: { fontFamily: fonts.mono, fontSize: 12, color: cp.redDim, letterSpacing: 0.6, textAlign: 'center', marginTop: 4 },
   logLine: { fontFamily: fonts.uiMedium, fontSize: 15, lineHeight: 19 },
   logMe: { color: cp.muted },

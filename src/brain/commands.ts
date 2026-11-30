@@ -127,15 +127,23 @@ const BACK_VERB = /(?:ven[ií]|veni|volv[eé]|vuelve|regres[aá]|come\s+back|com
 const GO_PC = new RegExp(`^${GO_VERB}${TO}\\s+${PC_WORD}$`, 'i')
 /** "Come back (to my phone)", "go to my phone" */
 const GO_PHONE = new RegExp(`^(?:${BACK_VERB}(?:${TO}\\s+${PHONE_WORD})?|${GO_VERB}${TO}\\s+${PHONE_WORD})$`, 'i')
-const SCREENSHOT = /\b(?:captura|screenshot|pantallazo|screen\s*shot)\b/i
-const LIVE = /\b(?:en\s+vivo|en\s+directo|live|stream|transmit[ií]|qu[eé]\s+(?:est[aá]\s+)?pasa(?:ndo)?|what'?s\s+(?:going\s+on|happening))\b/i
-const SCREEN_WORD = /\b(?:compu(?:tadora)?|pc|computer|pantalla|screen|escritorio|desktop|monitor)\b/i
-const SHOW = /\b(?:mostr[aá]me|muestrame|mostrame|show\s+me|let\s+me\s+see|quiero\s+ver|ver|see|watch|mir[aá])\b/i
-const GRAB = /\b(?:sac[aá](?:me)?|tom[aá](?:me)?|mand[aá](?:me)?|hac[eé](?:me)?|take|send|grab|get)\b/i
+// Word edges that know accented letters (JavaScript's \b doesn't: "qué", "mirá" would never match)
+const W0 = /(?<![\p{L}\p{N}_])/u.source
+const W1 = /(?![\p{L}\p{N}_])/u.source
+const words = (alts: string): RegExp => new RegExp(`${W0}(?:${alts})${W1}`, 'iu')
+
+const SCREENSHOT = words(/captura|screenshot|pantallazo|screen\s*shot/.source)
+const LIVE = words(/en\s+vivo|en\s+directo|live|stream|transmit[ií]|qu[eé]\s+(?:est[aá]\s+)?pasa(?:ndo)?|what'?s\s+(?:going\s+on|happening)/.source)
+const SCREEN_WORD = words(/compu(?:tadora)?|pc|computer|pantalla|screen|escritorio|desktop|monitor/.source)
+const SCREEN_ONLY = words(/pantalla|screen|escritorio|desktop|monitor/.source)
+const SHOW = words(/mostr[aá]me|muestrame|mostrame|show\s+me|let\s+me\s+see|quiero\s+ver|ver|see|watch|mir[aá]|look\s+at/.source)
+const GRAB = words(/sac[aá](?:me)?|tom[aá](?:me)?|mand[aá](?:me)?|hac[eé](?:me)?|take|send|grab|get/.source)
+const ASK_WHAT = new RegExp(`${W0}(?:qu[eé]|what)${W1}.{0,30}${W0}(?:pantalla|screen|compu(?:tadora)?|pc|computer)${W1}`, 'iu')
+const OPEN_VERB = words(/abr[ií]\w*|open|pon[eé]\w*|play/.source)
 /** "Update yourself" */
 const UPDATE = /^(?:actualiz[aá]te|actualizate|update(?:\s+(?:yourself|capri))?|busc[aá]\s+actualizaciones|check\s+for\s+updates|hay\s+(?:una\s+)?(?:actualizaci[oó]n|versi[oó]n\s+nueva))$/i
 /** Things that only make sense on the PC even when the user didn't say "on my PC" */
-const PC_ONLY = /\b(?:minecraft|fortnite|valorant|league\s+of\s+legends|steam|cyberpunk)\b/i
+const PC_ONLY = words(/minecraft|fortnite|valorant|league\s+of\s+legends|steam|cyberpunk/.source)
 
 /** A phone command, or a PC task when the user said "on my PC" (with no PC paired she says how to pair one) */
 export function parseCommand(text: string): Action | null {
@@ -146,7 +154,10 @@ export function parseCommand(text: string): Action | null {
   if (GO_PHONE.test(raw)) return { do: 'go_phone' }
   if (SCREEN_WORD.test(raw) && LIVE.test(raw)) return { do: 'pc_live' }
   if (SCREENSHOT.test(raw) && (SCREEN_WORD.test(raw) || GRAB.test(raw))) return { do: 'pc_screenshot' }
-  if (SHOW.test(raw) && /\b(?:pantalla|screen)\b/i.test(raw) && SCREEN_WORD.test(raw.replace(/\b(?:pantalla|screen)\b/i, ''))) return { do: 'pc_live' }
+  // "Can you see my screen?", "show me my screen": the PC's, live
+  if (SHOW.test(raw) && SCREEN_ONLY.test(raw)) return { do: 'pc_live' }
+  // "What's on my screen?", "what am I doing on the PC?": a look at it
+  if (ASK_WHAT.test(raw) && !OPEN_VERB.test(raw)) return { do: 'pc_screenshot' }
   if (PC_ONLY.test(raw)) return { do: 'pc', task: raw }
   if (PC_PHRASE.test(raw)) {
     const task = clean(raw.replace(PC_PHRASE, ' ').replace(/\s{2,}/g, ' '))

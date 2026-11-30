@@ -32,13 +32,15 @@ function chamfer(w: number, h: number, c: number, inset = 0): string {
     .join(' ')
 }
 
-export type FrameTone = 'idle' | 'active' | 'warn' | 'solid'
+export type FrameTone = 'idle' | 'active' | 'warn' | 'solid' | 'user'
 
 const TONES: Record<FrameTone, { line: string; fill: string }> = {
   idle: { line: cp.redLine, fill: cp.panel },
   active: { line: cp.red, fill: cp.redFill },
   warn: { line: cp.warnLine, fill: cp.warnFill },
-  solid: { line: cp.red, fill: cp.red }
+  solid: { line: cp.red, fill: cp.red },
+  /** The user's messages: the cyan of "link online" */
+  user: { line: cp.cyan, fill: '#0a1a1d' }
 }
 
 interface FrameProps {

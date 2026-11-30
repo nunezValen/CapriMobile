@@ -136,6 +136,8 @@ export const pt: Partial<Record<MessageKey, string>> = {
   set_about: 'Sobre',
   set_aboutText: 'Capri Mobile {version}. Capri Desktop por nunezValen.',
   set_reset: 'Reiniciar o app',
+  set_sendPc: "Mandar a Capri para o PC",
+  set_bringPhone: "Trazer a Capri para o celular",
   upd_check: 'Procurar atualizações',
   upd_checking: 'Procurando...',
   upd_none: 'Já estou na última versão ({v}).',

@@ -44,3 +44,6 @@ yarn-error.*
 # build output of the local native module
 modules/*/android/build/
 modules/*/android/.cxx/
+
+# local dev server log
+metro-log.txt
