@@ -121,12 +121,22 @@ const errText = (err: unknown): string => (err instanceof Error ? err.message : 
 /** Thrown when the model can't even be loaded (a broken download, not enough memory...) */
 export class LocalLoadError extends Error {}
 
+/** One request at a time: two completions on the same native context at once can take the app down */
+let queue: Promise<unknown> = Promise.resolve()
+
 /**
- * One answer from the local model (JSON when the agent asks for it). Not every model's chat template or
- * grammar support behaves the same on the phone, so a failed attempt is retried with less: without the
- * JSON grammar, then with the plain built-in template. The agent reads plain text answers too.
+ * One answer from the local model. No JSON grammar here, even when the agent wants JSON: with some models
+ * (Gemma among them) llama.cpp aborts the whole app when the grammar is finished and the model keeps
+ * going. The prompt asks for JSON and the agent reads plain text answers too. A failed attempt is retried
+ * with the plain built-in chat template.
  */
-export async function localChat(m: LocalModel, messages: ChatTurn[], json: boolean): Promise<string> {
+export function localChat(m: LocalModel, messages: ChatTurn[], _json: boolean): Promise<string> {
+  const run = queue.then(() => localChatNow(m, messages))
+  queue = run.catch(() => undefined)
+  return run
+}
+
+async function localChatNow(m: LocalModel, messages: ChatTurn[]): Promise<string> {
   let ctx: LlamaContext
   try {
     ctx = await context(m)
@@ -136,7 +146,6 @@ export async function localChat(m: LocalModel, messages: ChatTurn[], json: boole
   }
   const base = { messages, n_predict: 320, temperature: 0.7, top_p: 0.9 }
   const attempts = [
-    ...(json ? [{ ...base, jinja: true, response_format: { type: 'json_object' as const } }] : []),
     { ...base, jinja: true },
     { ...base, jinja: false }
   ]

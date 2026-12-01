@@ -94,11 +94,18 @@ aren't available (Apple doesn't allow them), and apps are opened through their l
 *Settings > Help* lists everything with a **Try** button. *Settings > Supporters* thanks everyone who
 supported Capri.
 
+## When something fails
+
+*Settings > Logs* shows everything the app did and every error, newest at the bottom, kept across
+restarts. **Share** sends it as text with the app version, the phone and the brain in use, so you can
+paste it in an issue. Keys and tokens are hidden before anything is written there.
+
 ## Her brain
 
 - **Your PC's:** she thinks with Capri Desktop's brain, whatever it uses.
 - **On the phone, offline:** a small model downloaded once (Gemma 3 1B by default, Gemma 3 270M or 4B,
-  Qwen 2.5 1.5B, or any `.gguf` link). Used automatically when the PC is off.
+  Qwen 2.5 1.5B, or any `.gguf` link). Used automatically when the PC is off. *Test* checks the model in use. The
+  smallest ones are fast but simple; Gemma 3 4B talks the most like her.
 - **API key:** any OpenAI-compatible API (OpenAI, Anthropic, Gemini, OpenRouter, Groq, Mistral,
   DeepSeek, xAI, Together, or your own Ollama on the LAN).
 

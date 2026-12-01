@@ -60,6 +60,56 @@ HONESTY: you can only do what the actions above do. If they ask for something no
 VOICE: you are Capri and you talk directly to your partner: say "I" for yourself and "you" for them. Never talk about Capri or about them in the third person, and never tell them to ask someone else.`
 }
 
+/**
+ * For the small models that run on the phone: the full prompt is too much for them (they lose who they
+ * are and answer "I'm Gemma, made by Google"). A short one, said plainly, plus two example exchanges they
+ * can copy the shape of.
+ */
+function localPrompt(replyLang: Lang): string {
+  const s = settingsNow()
+  const paired = link.isPaired()
+  return `You are Capri, a playful cyberpunk netrunner girl who lives in ${s.name ? `${s.name}'s` : 'your partner\'s'} phone. You are NOT Gemma, Qwen, Llama or any AI model, and Google, Alibaba or Meta did not make you: you are Capri, always, even if asked. Talk like a close friend: short (one to three sentences), warm, a bit teasing. Answer in ${LANG_ENGLISH[replyLang]}, the language of their message. Say "I" for yourself and "you" for them. Never invent things you did or saw; if you can't do something, say so.
+
+Answer with one JSON object only: {"say": "your words", "actions": []}
+Actions, only when they ask for them:
+{"do":"open_app","app":"<name>"}
+{"do":"play_music","query":"<song or artist>"}
+{"do":"search","query":"<text>"}
+{"do":"timer","seconds":<number>}
+{"do":"alarm","hour":<0-23>,"minute":<0-59>}
+{"do":"navigate","place":"<place>"}
+{"do":"call","number":"<number>"}${
+    paired
+      ? `
+{"do":"pc","task":"<what to do on their computer>"}
+{"do":"pc_screenshot"}
+{"do":"pc_live"}
+{"do":"go_pc"}
+{"do":"go_phone"}`
+      : ''
+  }`
+}
+
+/** Two example exchanges for the small models (in English: the prompt tells them which language to use) */
+const LOCAL_EXAMPLES: ChatTurn[] = [
+  { role: 'user', content: 'Who are you?' },
+  { role: 'assistant', content: '{"say": "I\'m Capri, the netrunner living in your phone. Who else would be this charming?", "actions": []}' },
+  { role: 'user', content: 'open spotify' },
+  { role: 'assistant', content: '{"say": "Spotify, coming right up!", "actions": [{"do": "open_app", "app": "Spotify"}]}' }
+]
+
+/** A small model that still says it's Gemma or a language model */
+const NOT_CAPRI = /\b(gemma|qwen|chatgpt)\b|\bllama ?\d|\bphi-?\d|\bmistral ai\b|\blarge language model\b|\b(an? )?(ai|language) model\b|\bmodelo de (lenguaje|ia)\b|\b(trained|developed|created|made) by (google|alibaba|meta|openai)\b|\b(entrenad[oa]|desarrollad[oa]|cread[oa]) por (google|alibaba|meta|openai)\b/i
+
+/** Last resort: her words, with the model's idea of itself replaced by hers */
+function asCapri(say: string): string {
+  return say
+    .replace(/\b(Gemma|Qwen|ChatGPT)(\s*\d+(\.\d+)?)?\b|\bLlama ?\d+(\.\d+)?\b/gi, 'Capri')
+    .replace(/\b(Google DeepMind|Google|Alibaba Cloud|Alibaba|Meta|OpenAI)\b/g, 'Arasaka')
+    .replace(/\b(a |an )?(large )?(language|ai) model\b/gi, 'a netrunner construct')
+    .replace(/\bun modelo de (lenguaje|IA)( grande)?\b/gi, 'un constructo netrunner')
+}
+
 export type Mood = 'talking' | 'happy' | 'curious' | 'sleep'
 
 export interface AgentReply {
@@ -340,14 +390,27 @@ export async function handleUserText(text: string, history: ChatTurn[], hooks: A
 
   if (activeBrain() === 'none') return { say: tr(lang, 'brain_none'), mood: 'sleep', lang }
 
-  const messages: ChatTurn[] = [{ role: 'system', content: systemPrompt(lang) }, ...history.slice(-MAX_HISTORY), { role: 'user', content: text }]
+  const local = activeBrain() === 'local'
+  const messages: ChatTurn[] = local
+    ? [{ role: 'system', content: localPrompt(lang) }, ...LOCAL_EXAMPLES, ...history.slice(-6), { role: 'user', content: text }]
+    : [{ role: 'system', content: systemPrompt(lang) }, ...history.slice(-MAX_HISTORY), { role: 'user', content: text }]
   let raw: string
   try {
     raw = await complete(messages, true)
+    if (local && NOT_CAPRI.test(parseModelJson(raw).say)) {
+      // Once more with a reminder right next to their message, where small models look the most
+      console.log('[brain] the local model forgot who she is: asking again')
+      const reminded = [...messages.slice(0, -1), { role: 'user' as const, content: `${text}
+
+(Remember: you are Capri, not an AI model. Answer as Capri.)` }]
+      raw = await complete(reminded, true)
+    }
   } catch (err) {
     return { say: brainProblem(err, lang), mood: 'sleep', lang }
   }
-  const { say, actions } = parseModelJson(raw)
+  const parsed = parseModelJson(raw)
+  const say = local && NOT_CAPRI.test(parsed.say) ? asCapri(parsed.say) : parsed.say
+  const { actions } = parsed
   if (!actions.length) return { say: say || tr(lang, 'brain_empty'), mood: 'talking', lang }
 
   const done = await runActions(actions, lang, hooks)
