@@ -2,7 +2,8 @@
  * Her voice on the phone, the same one as on Capri Desktop:
  *  1. the PC is online: Capri Desktop says it with whatever engine it uses (Fish Audio, ElevenLabs,
  *     Edge, Qwen...) and sends the audio back, so it sounds exactly the same, effects included;
- *  2. the PC is off: Fish Audio with the key and voice copied from the PC when it paired;
+ *  2. the PC is off: Fish Audio with the key and voice set in Settings > Voice (copied from the PC
+ *     when it pairs, until the user types their own);
  *  3. or Edge's voices with the PC's voice, pitch and rate (or a good one for the language);
  *  4. and the phone's own voice only if none of those can be reached.
  */
@@ -17,6 +18,23 @@ import { detectLang, LANG_LOCALES, type Lang } from '../i18n'
 import { edgeSynthesize } from './edgeTts'
 
 const SHARE_ITEM = 'capri.voice.share'
+const FISH_ITEM = 'capri.voice.fish'
+
+/** Capri's own voice on Fish Audio, the same default as Capri Desktop */
+export const DEFAULT_FISH_VOICE = 'f6f9169f53244cbfb3bd8ce69bf2db10'
+const DEFAULT_FISH_MODEL = 's2.1-pro-free'
+
+/** The phone's Fish Audio voice, for when the PC is off */
+export interface FishVoice {
+  apiKey: string
+  referenceId?: string
+  model?: string
+  latency?: string
+  /** 'pc': copied from Capri Desktop, follows it on every connection. 'user': typed here, never overwritten */
+  from: 'pc' | 'user'
+  /** false: keep the key but speak with Edge */
+  use: boolean
+}
 
 /** A natural female Edge voice per language, when the PC's own isn't for that language */
 const EDGE_DEFAULTS: Record<Lang, string> = {
@@ -33,6 +51,7 @@ const EDGE_DEFAULTS: Record<Lang, string> = {
 }
 
 let share: VoiceShare | null = null
+let fish: FishVoice | null = null
 let player: AudioPlayer | null = null
 let playing: { done?: () => void } | null = null
 let seq = 0
@@ -44,6 +63,20 @@ export async function loadVoiceShare(): Promise<void> {
   } catch {
     share = null
   }
+  try {
+    const raw = await SecureStore.getItemAsync(FISH_ITEM)
+    fish = raw ? (JSON.parse(raw) as FishVoice) : null
+  } catch {
+    fish = null
+  }
+  // Before Settings > Voice existed the key only lived inside the PC's share
+  if (!fish && share?.fish?.apiKey) await storeFish({ ...share.fish, from: 'pc', use: true })
+}
+
+async function storeFish(next: FishVoice | null): Promise<void> {
+  fish = next
+  if (next) await SecureStore.setItemAsync(FISH_ITEM, JSON.stringify(next))
+  else await SecureStore.deleteItemAsync(FISH_ITEM)
 }
 
 /** Capri Desktop sent its voice settings (on every connection): kept for when the PC is off */
@@ -51,6 +84,29 @@ export async function saveVoiceShare(next: VoiceShare | undefined): Promise<void
   if (!next) return
   share = next
   await SecureStore.setItemAsync(SHARE_ITEM, JSON.stringify(next))
+  // Its Fish Audio key and voice fill Settings > Voice, unless the user typed their own there
+  if (fish?.from === 'user' && fish.apiKey) return
+  if (next.fish?.apiKey) {
+    const same = fish?.apiKey === next.fish.apiKey && fish.referenceId === next.fish.referenceId && fish.model === next.fish.model
+    if (!same) console.log('[voice] Fish Audio voice copied from the PC')
+    await storeFish({ ...next.fish, from: 'pc', use: fish?.use ?? true })
+  } else if (fish?.from === 'pc') {
+    console.log('[voice] the PC no longer uses Fish Audio: the phone speaks with Edge')
+    await storeFish(null)
+  }
+}
+
+export function getFishVoice(): FishVoice | null {
+  return fish
+}
+
+/** Settings > Voice: what the user typed or chose. An empty key clears it (the PC can fill it again) */
+export async function setFishVoice(next: { apiKey: string; referenceId?: string; use: boolean }): Promise<void> {
+  const apiKey = next.apiKey.trim()
+  if (!apiKey) return storeFish(null)
+  const referenceId = next.referenceId?.trim() || undefined
+  const changed = !fish || fish.apiKey !== apiKey || (fish.referenceId || '') !== (referenceId || '')
+  await storeFish({ ...(fish || {}), apiKey, referenceId, use: next.use, from: changed ? 'user' : fish?.from || 'user' })
 }
 
 export async function forgetVoiceShare(): Promise<void> {
@@ -60,7 +116,7 @@ export async function forgetVoiceShare(): Promise<void> {
 
 export function voiceSource(): 'pc' | 'fish' | 'edge' {
   if (link.getState() === 'online') return 'pc'
-  if (share?.fish?.apiKey) return 'fish'
+  if (fish?.apiKey && fish.use) return 'fish'
   return 'edge'
 }
 
@@ -75,16 +131,37 @@ function speakable(text: string, keepTags: boolean): string {
     .trim()
 }
 
-async function viaFish(text: string): Promise<Uint8Array> {
-  const f = share?.fish
+async function viaFish(text: string, f: Pick<FishVoice, 'apiKey' | 'referenceId' | 'model' | 'latency'> | null = fish): Promise<Uint8Array> {
   if (!f?.apiKey) throw new Error('fish: no key')
   const res = await fetch('https://api.fish.audio/v1/tts', {
     method: 'POST',
-    headers: { Authorization: `Bearer ${f.apiKey}`, 'Content-Type': 'application/json', model: f.model || 's2.1-pro-free' },
-    body: JSON.stringify({ text, format: 'mp3', reference_id: f.referenceId || 'f6f9169f53244cbfb3bd8ce69bf2db10', latency: f.latency || 'balanced' })
+    headers: { Authorization: `Bearer ${f.apiKey.replace(/^Bearer\s+/i, '')}`, 'Content-Type': 'application/json', model: f.model || DEFAULT_FISH_MODEL },
+    body: JSON.stringify({ text, format: 'mp3', reference_id: f.referenceId || DEFAULT_FISH_VOICE, latency: f.latency || 'balanced' })
   })
-  if (!res.ok) throw new Error(`fish: HTTP ${res.status}`)
+  if (!res.ok) {
+    const body = await res.text().catch(() => '')
+    const hint = res.status === 401 || res.status === 403 ? ' (the key was rejected)' : res.status === 402 ? ' (no credit left)' : res.status === 404 ? ' (no voice with that ID)' : ''
+    throw new Error(`Fish Audio HTTP ${res.status}${hint}${body ? `: ${body.replace(/\s+/g, ' ').slice(0, 120)}` : ''}`)
+  }
   return new Uint8Array(await res.arrayBuffer())
+}
+
+/** Settings > Voice > Test: says the line with the voice in the form (saved or not) */
+export async function testVoice(text: string, lang: Lang, engine: { fish?: { apiKey: string; referenceId?: string } }): Promise<{ ok: boolean; error?: string }> {
+  stopVoice()
+  const mySeq = ++seq
+  try {
+    const bytes = engine.fish
+      ? await viaFish(text, { ...(fish || {}), apiKey: engine.fish.apiKey.trim(), referenceId: engine.fish.referenceId?.trim() || undefined })
+      : await edgeSynthesize(text, edgeVoiceFor(lang))
+    if (bytes.length <= 200) throw new Error('no audio')
+    await playBytes(bytes, mySeq)
+    return { ok: true }
+  } catch (err) {
+    const error = err instanceof Error ? err.message : String(err)
+    console.warn('[voice] test failed', error)
+    return { ok: false, error }
+  }
 }
 
 function edgeVoiceFor(lang: Lang): { voice: string; pitch?: string; rate?: string } {
@@ -135,7 +212,7 @@ export async function speakLine(text: string, fallbackLang: Lang, onDone?: () =>
   if (!clean) return onDone?.()
   const attempts: (() => Promise<Uint8Array>)[] = []
   if (source === 'pc') attempts.push(async () => fromBase64((await link.speak(clean, lang)).data))
-  if (share?.fish?.apiKey) attempts.push(() => viaFish(clean))
+  if (fish?.apiKey && fish.use) attempts.push(() => viaFish(clean))
   attempts.push(() => edgeSynthesize(speakable(text, false), edgeVoiceFor(lang)))
   for (const attempt of attempts) {
     try {

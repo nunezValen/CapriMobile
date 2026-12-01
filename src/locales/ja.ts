@@ -231,5 +231,21 @@ export const ja: Partial<Record<MessageKey, string>> = {
   logs_empty: "まだ何もないよ。",
   logs_share: "共有",
   logs_clear: "消去",
-  logs_private: "キーやトークンは隠してあるよ。共有するまでスマホの中だけ。"
+  logs_private: "キーやトークンは隠してあるよ。共有するまでスマホの中だけ。",
+  voice_title: "スマホでの声",
+  voice_rowSub: "Capri Desktopがオフのときに使う声",
+  voice_intro: "Capri DesktopがオンならそのPCの声で話すよ。オフのときはここで選んだ声を使うね。",
+  voice_fish: "Fish Audio",
+  voice_fishSub: "私の本当の声。Fish Audioのキーが必要",
+  voice_edge: "Edge（無料）",
+  voice_edgeSub: "各言語の無料のいい声。キー不要",
+  voice_key: "Fish Audio APIキー",
+  voice_fromPc: "ペアリング時に{pc}からコピーしたよ。別のキーを入れたら、スマホはあなたのを使うね。",
+  voice_getKey: "fish.audioでキーを取得 >",
+  voice_id: "ボイスID",
+  voice_idDefault: "空欄 = Capriの声",
+  voice_idHelp: "fish.audioのどの声でもOK：IDはリンクの最後の部分（fish.audio/m/ID）。空欄ならCapriの声。",
+  voice_testLine: "{name}、これが私の声だよ。いい感じ？",
+  voice_testOk: "再生中。",
+  voice_needKey: "先にFish Audioのキーを入れるか、Edgeを選んでね。"
 }

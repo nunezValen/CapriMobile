@@ -231,5 +231,21 @@ export const fr: Partial<Record<MessageKey, string>> = {
   logs_empty: "Rien pour l'instant.",
   logs_share: "Partager",
   logs_clear: "Effacer",
-  logs_private: "Les clés et jetons sont masqués. Ça reste sur ton téléphone jusqu'à ce que tu le partages."
+  logs_private: "Les clés et jetons sont masqués. Ça reste sur ton téléphone jusqu'à ce que tu le partages.",
+  voice_title: "Sa voix sur le téléphone",
+  voice_rowSub: "La voix qu'elle utilise quand Capri Desktop est éteint",
+  voice_intro: "Avec Capri Desktop allumé, elle parle avec sa voix. Éteint, elle utilise celle que tu choisis ici.",
+  voice_fish: "Fish Audio",
+  voice_fishSub: "Sa vraie voix. Il faut ta clé Fish Audio",
+  voice_edge: "Edge (gratuit)",
+  voice_edgeSub: "Une bonne voix gratuite pour chaque langue, sans clé",
+  voice_key: "Clé API Fish Audio",
+  voice_fromPc: "Copiée depuis {pc} à l'appairage. Si tu en mets une autre, le téléphone garde la tienne.",
+  voice_getKey: "Obtenir une clé sur fish.audio >",
+  voice_id: "ID de la voix",
+  voice_idDefault: "Vide = la voix de Capri",
+  voice_idHelp: "N'importe quelle voix de fish.audio : l'ID est la fin de son lien (fish.audio/m/ID). Laisse vide pour la voix de Capri.",
+  voice_testLine: "Salut {name}, c'est ma voix. Elle te plaît ?",
+  voice_testOk: "Lecture en cours.",
+  voice_needKey: "Mets d'abord ta clé Fish Audio, ou choisis Edge."
 }

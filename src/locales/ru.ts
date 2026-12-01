@@ -231,5 +231,21 @@ export const ru: Partial<Record<MessageKey, string>> = {
   logs_empty: "Пока ничего.",
   logs_share: "Поделиться",
   logs_clear: "Очистить",
-  logs_private: "Ключи и токены скрыты. Всё остаётся на телефоне, пока ты не поделишься."
+  logs_private: "Ключи и токены скрыты. Всё остаётся на телефоне, пока ты не поделишься.",
+  voice_title: "Её голос на телефоне",
+  voice_rowSub: "Голос, которым она говорит, когда Capri Desktop выключен",
+  voice_intro: "Когда Capri Desktop включён, она говорит его голосом. Когда выключен — тем, что ты выберешь здесь.",
+  voice_fish: "Fish Audio",
+  voice_fishSub: "Её настоящий голос. Нужен твой ключ Fish Audio",
+  voice_edge: "Edge (бесплатно)",
+  voice_edgeSub: "Хороший бесплатный голос для каждого языка, без ключа",
+  voice_key: "API-ключ Fish Audio",
+  voice_fromPc: "Скопирован с {pc} при сопряжении. Если введёшь другой, телефон оставит твой.",
+  voice_getKey: "Получить ключ на fish.audio >",
+  voice_id: "ID голоса",
+  voice_idDefault: "Пусто = голос Capri",
+  voice_idHelp: "Любой голос с fish.audio: ID — конец его ссылки (fish.audio/m/ID). Оставь пустым для голоса Capri.",
+  voice_testLine: "Привет, {name}, это мой голос. Хорошо звучу?",
+  voice_testOk: "Воспроизвожу.",
+  voice_needKey: "Сначала введи ключ Fish Audio или выбери Edge."
 }

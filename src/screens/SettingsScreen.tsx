@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react'
 import { findModel } from '../brain/local'
 import { LogsPanel } from './LogsPanel'
+import { VoicePanel } from './VoicePanel'
+import { DEFAULT_FISH_VOICE, getFishVoice } from '../voice/voice'
 import { Alert, AppState, BackHandler, Platform, ScrollView, StyleSheet, Text, View } from 'react-native'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { canDrawOverlays, hasUsageAccess, openOverlaySettings, openUsageSettings, overlaySupported, stopOverlay } from '../../modules/capri-apps'
@@ -19,7 +21,7 @@ import { PairPanel } from './PairPanel'
 
 const appJson = require('../../app.json') as { expo: { version: string } }
 
-type Sub = 'main' | 'pair' | 'brain' | 'help' | 'supporters' | 'logs'
+type Sub = 'main' | 'pair' | 'brain' | 'help' | 'supporters' | 'logs' | 'voice'
 
 const LANGS: { code: Lang; label: string }[] = LANG_LIST.map((code) => ({ code, label: LANG_NAMES[code] }))
 
@@ -116,6 +118,7 @@ export function SettingsScreen({ onClose, onReset }: { onClose: () => void; onRe
   }
 
   const paired = linkState !== 'unpaired'
+  const fish = getFishVoice()
   const localName = findModel(settings.local.model)?.name || ''
   const brainLabel =
     settings.brain === 'pc'
@@ -153,6 +156,13 @@ export function SettingsScreen({ onClose, onReset }: { onClose: () => void; onRe
           <>
             <PageHead index={7} tag="ko-fi" title={t('sup_title')} />
             <SupportersPanel />
+          </>
+        )}
+
+        {sub === 'voice' && (
+          <>
+            <PageHead index={1} tag={t('set_voice')} title={t('voice_title')} />
+            <VoicePanel onSaved={() => setSub('main')} />
           </>
         )}
 
@@ -194,6 +204,14 @@ export function SettingsScreen({ onClose, onReset }: { onClose: () => void; onRe
                   <CpOption title={t('set_voiceOff')} active={!settings.voice} onPress={() => update({ voice: false })} />
                 </View>
               </View>
+              {settings.voice && (
+                <CpOption
+                  title={fish?.apiKey && fish.use ? `${t('voice_fish')}${fish.referenceId && fish.referenceId !== DEFAULT_FISH_VOICE ? '' : ' · Capri'}` : t('voice_edge')}
+                  sub={t('voice_rowSub')}
+                  onPress={() => setSub('voice')}
+                  right={<Text style={styles.chev}>{'>'}</Text>}
+                />
+              )}
             </Section>
 
             <Section label={`02 // ${t('set_link')}`}>

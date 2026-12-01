@@ -231,5 +231,21 @@ export const ko: Partial<Record<MessageKey, string>> = {
   logs_empty: "아직 없어.",
   logs_share: "공유",
   logs_clear: "지우기",
-  logs_private: "키와 토큰은 가려져. 공유하기 전까지는 휴대폰에만 있어."
+  logs_private: "키와 토큰은 가려져. 공유하기 전까지는 휴대폰에만 있어.",
+  voice_title: "휴대폰에서의 목소리",
+  voice_rowSub: "Capri Desktop이 꺼져 있을 때 쓰는 목소리",
+  voice_intro: "Capri Desktop이 켜져 있으면 그 목소리로 말해. 꺼져 있으면 여기서 고른 목소리를 써.",
+  voice_fish: "Fish Audio",
+  voice_fishSub: "내 진짜 목소리. Fish Audio 키가 필요해",
+  voice_edge: "Edge (무료)",
+  voice_edgeSub: "언어마다 좋은 무료 목소리, 키 필요 없음",
+  voice_key: "Fish Audio API 키",
+  voice_fromPc: "페어링할 때 {pc}에서 복사했어. 다른 키를 넣으면 휴대폰은 네 키를 써.",
+  voice_getKey: "fish.audio에서 키 받기 >",
+  voice_id: "목소리 ID",
+  voice_idDefault: "비워 두면 = Capri 목소리",
+  voice_idHelp: "fish.audio의 어떤 목소리든 돼: ID는 링크 끝부분이야 (fish.audio/m/ID). 비워 두면 Capri 목소리.",
+  voice_testLine: "{name}, 이게 내 목소리야. 괜찮게 들려?",
+  voice_testOk: "재생 중.",
+  voice_needKey: "먼저 Fish Audio 키를 넣거나 Edge를 골라."
 }

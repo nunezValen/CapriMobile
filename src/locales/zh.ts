@@ -231,5 +231,21 @@ export const zh: Partial<Record<MessageKey, string>> = {
   logs_empty: "还没有内容。",
   logs_share: "分享",
   logs_clear: "清空",
-  logs_private: "密钥和令牌已隐藏。在你分享之前，它只留在你的手机上。"
+  logs_private: "密钥和令牌已隐藏。在你分享之前，它只留在你的手机上。",
+  voice_title: "她在手机上的声音",
+  voice_rowSub: "Capri Desktop 关闭时她用的声音",
+  voice_intro: "Capri Desktop 开着时，她用它的声音说话。关着时，用你在这里选的声音。",
+  voice_fish: "Fish Audio",
+  voice_fishSub: "她真正的声音。需要你的 Fish Audio 密钥",
+  voice_edge: "Edge（免费）",
+  voice_edgeSub: "每种语言都有好听的免费声音，不需要密钥",
+  voice_key: "Fish Audio API 密钥",
+  voice_fromPc: "配对时从 {pc} 复制过来的。如果你填了别的，手机会用你的。",
+  voice_getKey: "在 fish.audio 获取密钥 >",
+  voice_id: "声音 ID",
+  voice_idDefault: "留空 = Capri 的声音",
+  voice_idHelp: "fish.audio 上的任何声音都行：ID 是链接的最后一段（fish.audio/m/ID）。留空就是 Capri 的声音。",
+  voice_testLine: "嘿 {name}，这是我的声音。好听吗？",
+  voice_testOk: "正在播放。",
+  voice_needKey: "先填你的 Fish Audio 密钥，或者选 Edge。"
 }

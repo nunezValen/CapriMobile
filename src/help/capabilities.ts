@@ -243,16 +243,16 @@ export const HELP_ITEMS: HelpItem[] = [
     id: 'voice',
     category: 'app',
     text: {
-      en: ['My voice', 'With the PC on I speak with Capri Desktop’s voice; with it off, with the Fish Audio or Edge voice copied from it. Turn the voice off in Settings to get the blip sound instead.'],
-      es: ['Mi voz', 'Con la PC prendida hablo con la voz de Capri Desktop; apagada, con la de Fish Audio o Edge que copié de ahí. Apagá la voz en Ajustes y uso el sonidito.'],
-      pt: ['Minha voz', 'Com o PC ligado falo com a voz do Capri Desktop; desligado, com a de Fish Audio ou Edge copiada de lá. Desligue a voz nos Ajustes para ouvir o bipe.'],
-      fr: ['Ma voix', 'PC allumé, je parle avec la voix de Capri Desktop ; éteint, avec celle de Fish Audio ou Edge copiée depuis lui. Coupe la voix dans les Réglages pour avoir le petit son.'],
-      de: ['Meine Stimme', 'Bei laufendem PC spreche ich mit der Stimme von Capri Desktop, sonst mit der von dort kopierten Fish-Audio- oder Edge-Stimme. Schalte die Stimme in den Einstellungen aus für den Piepton.'],
-      it: ['La mia voce', 'Col PC acceso parlo con la voce di Capri Desktop; spento, con quella di Fish Audio o Edge copiata da lì. Spegni la voce nelle Impostazioni per il suono breve.'],
-      ja: ['私の声', 'PCがオンならCapri Desktopの声で、オフならそこからコピーしたFish AudioかEdgeの声で話すよ。設定で声をオフにすると効果音になるよ。'],
-      ko: ['내 목소리', 'PC가 켜져 있으면 Capri Desktop 목소리로, 꺼져 있으면 거기서 복사한 Fish Audio나 Edge 목소리로 말해. 설정에서 목소리를 끄면 효과음만 나.'],
-      ru: ['Мой голос', 'При включённом ПК я говорю голосом Capri Desktop, при выключенном — голосом Fish Audio или Edge, скопированным оттуда. Выключи голос в настройках, чтобы был короткий звук.'],
-      zh: ['我的声音', '电脑开着时我用 Capri Desktop 的声音说话；关着时用从那里复制的 Fish Audio 或 Edge 声音。在设置里关掉声音就只有提示音。']
+      en: ['My voice', 'With the PC on I speak with Capri Desktop’s voice; with it off, with the one in Settings > Voice: Fish Audio (copied from the PC when you pair, or your own key) or Edge for free. Turn the voice off to get the blip sound instead.'],
+      es: ['Mi voz', 'Con la PC prendida hablo con la voz de Capri Desktop; apagada, con la de Ajustes > Voz: Fish Audio (copiada de la PC al emparejar, o tu propia clave) o Edge gratis. Apagá la voz y uso el sonidito.'],
+      pt: ['Minha voz', 'Com o PC ligado falo com a voz do Capri Desktop; desligado, com a de Ajustes > Voz: Fish Audio (copiada do PC ao parear, ou sua própria chave) ou Edge de graça. Desligue a voz para ouvir o bipe.'],
+      fr: ['Ma voix', 'PC allumé, je parle avec la voix de Capri Desktop ; éteint, avec celle de Réglages > Voix : Fish Audio (copiée du PC à l’appairage, ou ta propre clé) ou Edge gratuit. Coupe la voix pour avoir le petit son.'],
+      de: ['Meine Stimme', 'Bei laufendem PC spreche ich mit der Stimme von Capri Desktop, sonst mit der aus Einstellungen > Stimme: Fish Audio (beim Koppeln vom PC übernommen oder dein eigener Schlüssel) oder kostenlos Edge. Schalte die Stimme aus für den Piepton.'],
+      it: ['La mia voce', 'Col PC acceso parlo con la voce di Capri Desktop; spento, con quella di Impostazioni > Voce: Fish Audio (copiata dal PC all’abbinamento, o la tua chiave) o Edge gratis. Spegni la voce per il suono breve.'],
+      ja: ['私の声', 'PCがオンならCapri Desktopの声で、オフなら設定 > 声 の声で話すよ：Fish Audio（ペアリング時にPCからコピー、または自分のキー）か無料のEdge。声をオフにすると効果音になるよ。'],
+      ko: ['내 목소리', 'PC가 켜져 있으면 Capri Desktop 목소리로, 꺼져 있으면 설정 > 목소리에 있는 목소리로 말해: Fish Audio(페어링할 때 PC에서 복사하거나 네 키) 또는 무료 Edge. 목소리를 끄면 효과음만 나.'],
+      ru: ['Мой голос', 'При включённом ПК я говорю голосом Capri Desktop, при выключенном — голосом из Настройки > Голос: Fish Audio (скопирован с ПК при сопряжении или твой ключ) или бесплатный Edge. Выключи голос, чтобы был короткий звук.'],
+      zh: ['我的声音', '电脑开着时我用 Capri Desktop 的声音说话；关着时用 设置 > 声音 里的：Fish Audio（配对时从电脑复制，或者你自己的密钥）或免费的 Edge。关掉声音就只有提示音。']
     }
   },
   {

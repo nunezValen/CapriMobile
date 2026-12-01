@@ -15,7 +15,7 @@ live, sends you files, plays League with you and comes back to tell you it's don
 
 ## Install (Android)
 
-1. Download `Capri-Mobile-1.1.0.apk` from the [latest release](https://github.com/nunezValen/CapriMobile/releases/latest)
+1. Download the `Capri-Mobile-<version>.apk` from the [latest release](https://github.com/nunezValen/CapriMobile/releases/latest)
    on your phone.
 2. Open it. Android will ask to **allow installs from this source** (your browser or file manager):
    allow it once and go back.
@@ -29,7 +29,8 @@ several years. The APK is about 120 MB (most of it is the engine for her on-phon
 for each kind of processor), plus the optional model itself (300 MB to 2.5 GB).
 
 Updating: say **"update yourself"** or go to *Settings > About > Check for updates*. She downloads the
-new version from these releases and opens Android's installer.
+new version from these releases and opens Android's installer. Try it whenever something seems off:
+the fix may already be out.
 
 > Upgrading from a test build: if Android says *"App not installed"* or that the package conflicts,
 > uninstall the old Capri first (test builds were signed with a different key).
@@ -89,10 +90,25 @@ aren't available (Apple doesn't allow them), and apps are opened through their l
 - **Power:** *"shut down my PC"* or *"restart my PC"* (30 seconds to say *"cancel the shutdown"*),
   sleep and lock.
 - **Her real voice:** with the PC on she speaks with Capri Desktop's voice (Fish Audio, ElevenLabs,
-  Edge...); with it off, with the Fish Audio or Edge voice copied from it.
+  Edge...); with it off, with the one in *Settings > Voice* (its Fish Audio key and voice are copied
+  there when you pair).
 
 *Settings > Help* lists everything with a **Try** button. *Settings > Supporters* thanks everyone who
 supported Capri.
+
+## Her voice
+
+With Capri Desktop on, she speaks with its voice. Without it (or without a PC at all), *Settings >
+Voice* picks the one she uses on the phone:
+
+- **Fish Audio:** her real voice. Paste your key from [fish.audio](https://fish.audio/app/api-keys/);
+  the voice ID is optional (empty = Capri's voice, or the end of any `fish.audio/m/<ID>` link).
+  When you pair with Capri Desktop and it uses Fish Audio, its key and voice are copied here; a key
+  you typed yourself is never overwritten.
+- **Edge (free):** a good free voice for each language, no key.
+
+*Test* plays a line with what's in the form before you save it. The key is kept in the phone's secure
+storage.
 
 ## When something fails
 
