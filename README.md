@@ -25,7 +25,8 @@ live, sends you files, plays League with you and comes back to tell you it's don
    brain.
 
 Requirements: **Android 7.0 or newer, 64-bit (arm64)**, which is every Android phone of the last
-several years. About 40 MB, plus the optional on-phone model (300 MB to 2.5 GB).
+several years. The APK is about 120 MB (most of it is the engine for her on-phone brain, in versions
+for each kind of processor), plus the optional model itself (300 MB to 2.5 GB).
 
 Updating: say **"update yourself"** or go to *Settings > About > Check for updates*. She downloads the
 new version from these releases and opens Android's installer.
