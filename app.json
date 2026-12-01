@@ -106,7 +106,8 @@
       "./plugins/with-launcher-queries",
       "./plugins/with-cleartext-lan",
       "expo-asset",
-      "expo-build-properties"
+      "expo-build-properties",
+      "./plugins/with-release-signing"
     ]
   }
 }
