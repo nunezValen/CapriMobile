@@ -208,10 +208,11 @@ class LinkClient {
         if (reply.type === 'welcome') {
           this.pcName = reply.pcName || pairing.pcName
           this.userName = reply.userName || ''
-          this.welcomeListeners.forEach((fn) => fn(reply))
         }
         this.goodHost = host
         this.adopt(ws, cipher)
+        // Only now: whatever the listeners send back (where she is) needs the link in place
+        if (reply.type === 'welcome') this.welcomeListeners.forEach((fn) => fn(reply))
         return
       } catch {
         // next address
@@ -449,6 +450,13 @@ class LinkClient {
   /** Live view of the PC: frames arrive through onFrame until stopScreen */
   startScreen(fps = 2): void {
     this.sendRaw({ type: 'screen.start', fps })
+  }
+
+  /** The last frame was shown: the PC may send the next one */
+  ackScreen(): void {
+    try {
+      this.sendRaw({ type: 'screen.ack' })
+    } catch {}
   }
 
   stopScreen(): void {

@@ -46,7 +46,16 @@ export function LiveScreen({ onClose }: { onClose: () => void }): React.JSX.Elem
         <View style={styles.body}>
           {frame ? (
             <CpFrame tone="active" style={styles.frame}>
-              <Image source={{ uri: frame.uri }} style={{ width: '100%', aspectRatio: frame.ratio }} contentFit="contain" transition={0} />
+              <Image
+                source={{ uri: frame.uri }}
+                style={{ width: '100%', aspectRatio: frame.ratio }}
+                contentFit="contain"
+                transition={0}
+                // Shown: the PC can send the next frame (one at a time, so the phone is never flooded)
+                onDisplay={() => link.ackScreen()}
+                onLoad={() => link.ackScreen()}
+                onError={() => link.ackScreen()}
+              />
             </CpFrame>
           ) : (
             <View style={styles.waiting}>

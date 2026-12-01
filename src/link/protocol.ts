@@ -69,6 +69,8 @@ export type PhoneMessage =
   /** Watch the PC live: screen.frame every so often until screen.stop */
   | { type: 'screen.start'; fps?: number }
   | { type: 'screen.stop' }
+  /** The last frame was shown: the PC sends the next one only then, so a slow phone is never flooded */
+  | { type: 'screen.ack' }
   /** Where Capri is now: she lives in one place at a time and moves when asked */
   | { type: 'presence'; where: Presence; lang?: string }
   /** A file from the PC, found by its name: answered with file.data */

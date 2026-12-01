@@ -109,8 +109,17 @@ function Root(): React.JSX.Element {
         }}
       />
     )
-  if (page === 'settings') return <SettingsScreen onClose={() => setPage('home')} onReset={() => setPage('setup')} />
-  return <Home onSettings={() => setPage('settings')} />
+  // The chat stays mounted under Settings: going there and back keeps the conversation
+  return (
+    <View style={{ flex: 1 }}>
+      <Home onSettings={() => setPage('settings')} />
+      {page === 'settings' && (
+        <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: cp.bg }}>
+          <SettingsScreen onClose={() => setPage('home')} onReset={() => setPage('setup')} />
+        </View>
+      )}
+    </View>
+  )
 }
 
 export default function App(): React.JSX.Element | null {
