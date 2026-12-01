@@ -1,68 +1,129 @@
+<p align="center">
+  <a href="https://ko-fi.com/capridesktop" target="_blank">
+    <img src="https://ko-fi.com/img/githubbutton_sm.svg" alt="Support me on Ko-fi" />
+  </a>
+</p>
+
 # Capri Mobile
 
-Capri on your phone (Android and iPhone). Talk to her or hold the mic: she plays music, opens your apps,
-sets timers and alarms, searches, navigates and calls. Pair her with **Capri Desktop** and you can also
-ask for things on your computer ("open Discord on my PC"): she glitches out of the phone, does it on the
-PC, and comes back to tell you it's done.
+**Capri on your phone.** Talk to her or hold the mic: she opens your apps, plays music, sets timers and
+alarms, searches, navigates and calls. Pair her with **[Capri Desktop](https://github.com/nunezValen/CapriDesktop)**
+and the phone becomes her way to your PC too: she jumps over to do things there, shows you your screen
+live, sends you files, plays League with you and comes back to tell you it's done.
 
-## One Capri
+---
 
-She lives in one place at a time: on the phone or on the PC. "Go to my PC" moves her there (the phone
-then works as a remote: whatever you ask happens on the PC); "come back" brings her to the phone. On
-the PC, "go to my phone" sends her over. If the PC goes off she comes back to the phone by herself.
-A task on the PC ("open Discord on my PC") is a visit: she glitches over, says why she came, does it,
-and comes back to tell you.
+## Install (Android)
 
-## Brain
+1. Download `Capri-Mobile-1.1.0.apk` from the [latest release](https://github.com/nunezValen/CapriMobile/releases/latest)
+   on your phone.
+2. Open it. Android will ask to **allow installs from this source** (your browser or file manager):
+   allow it once and go back.
+3. Install. Google Play Protect may say the app is **unknown** or ask to **scan it**: that's because it
+   isn't from the Play Store. Choose *Install anyway* (or *More details > Install anyway*).
+4. Open Capri and follow the first setup: language, your name, pairing with your PC (optional) and her
+   brain.
 
-- **Paired PC**: she thinks with Capri Desktop's own brain, whatever it uses, over the link.
-- **On the phone**: a small model that runs offline with llama.cpp (Gemma 3 1B by default, or Gemma 3
-  270M / 4B, Qwen 2.5 1.5B, or any `.gguf` link), downloaded once from Settings or the first setup.
-- **API key**: any OpenAI-compatible API (OpenAI, Anthropic, Gemini, OpenRouter, Groq, Mistral,
-  DeepSeek, xAI, Together, or a custom URL such as Ollama on your LAN).
-- With the PC off, the phone's own brain takes over. Simple commands (open an app, play music, timers,
-  alarms, calls, "...on my PC", screenshots of the PC) work with no brain at all.
+Requirements: **Android 7.0 or newer, 64-bit (arm64)**, which is every Android phone of the last
+several years. About 40 MB, plus the optional on-phone model (300 MB to 2.5 GB).
 
-## Voice and languages
+Updating: say **"update yourself"** or go to *Settings > About > Check for updates*. She downloads the
+new version from these releases and opens Android's installer.
 
-With the PC online she speaks with Capri Desktop's voice engine (Fish Audio, ElevenLabs, Edge, Qwen...),
-so she sounds exactly the same. With the PC off she uses the Fish Audio key and voice copied from the PC
-when it connected, or Edge's voices directly (same voice, pitch and rate). The app is in the same 10
-languages as Capri Desktop, and she answers in the language you speak to her.
+> Upgrading from a test build: if Android says *"App not installed"* or that the package conflicts,
+> uninstall the old Capri first (test builds were signed with a different key).
 
-## Floating Capri (Android)
+## Permissions, and why she asks
 
-Turned on in Settings: when you leave the app she stays on screen with her desktop animations, walks
-around, naps, and comments on the app in front (only its name, from usage access, never the screen).
+Capri asks for each one when a feature needs it, never all at once at the start.
 
-## Updates
+| Permission | What for | When it's asked |
+|---|---|---|
+| **Microphone** | Hearing you when you hold the mic button | The first time you hold it |
+| **Speech recognition** | Turning what you say into text (the phone's own engine) | With the microphone |
+| **Camera** | Scanning the pairing QR that Capri Desktop shows | When you pair by QR (you can type the code instead) |
+| **Nearby / local network** | Talking to Capri Desktop on your Wi-Fi | Android: not asked. iPhone: when you pair |
+| **Display over other apps** | Floating Capri over your other apps | When you turn on *Floating Capri* (Android settings screen) |
+| **Usage access** | Knowing **which app** is open so she can comment on it (only its name, never the screen) | Optional, from *Settings > Floating Capri* |
+| **Notifications** | The notification Android requires while she floats (with a *Hide* button) | When Floating Capri starts |
+| **Install unknown apps** | Installing her own updates from GitHub | The first time she updates herself |
+| **Alarms** | Setting timers and alarms in your Clock app | Not asked (normal permission) |
 
-"Update yourself" (or Settings > About) checks the latest release of `nunezValen/CapriMobile` and opens
-Android's installer with its APK.
+She also uses Internet (her brain if you use an API key, Edge/Fish voices, downloading models and
+updates) and can list the apps you have installed so "open X" works with any of them. Nothing is sent
+anywhere else: with Capri Desktop everything stays on your local network, encrypted.
 
-## Capri Link
+Things she **can't** do on a phone, by design: read your messages or notifications, see the phone's
+screen, or act inside other apps. If you ask, she tells you so.
 
-The phone and Capri Desktop talk over a WebSocket on the local network (`ws://<pc>:47615/capri-link`).
-After a `hello` exchange of X25519 keys, every message is sealed with NaCl `box`. Pairing uses the QR
-that Capri Desktop shows in **Settings → Phone** (it carries the PC's key and a one-time 6-digit code
-valid for 5 minutes), or the address and code typed by hand. The protocol lives in `src/link/protocol.ts`.
+## iPhone
+
+The code runs on iOS too, but Apple only lets apps be installed from the App Store, TestFlight, or
+signed for your own device with an Apple developer account (USD 99/year; with a free account the app
+expires after 7 days). There's no iPhone download yet. On iOS, timers, alarms and Floating Capri
+aren't available (Apple doesn't allow them), and apps are opened through their links.
+
+## What she does
+
+**On the phone**
+- Chat by text or voice, in **10 languages** (English, Spanish, Portuguese, French, German, Italian,
+  Japanese, Korean, Russian, Chinese). She answers in the language you speak to her.
+- Open any installed app, play music (Spotify, YouTube, YouTube Music), timers and alarms, web search,
+  directions and calls.
+- **Floating Capri** (Android): when you leave the app she stays on screen with her desktop
+  animations, walks around, naps and comments on the app you open ("Playing Clash Royale? I'm watching
+  you"). Tap her to come back, drag her onto the X to close her.
+
+**With Capri Desktop** (*Settings > Phone* on the PC, then scan the QR)
+- **One Capri, in one place:** she lives on the phone or on the PC, never both. With the app open she's
+  on the phone; *"go to my PC"* moves her there (the phone becomes a remote) and *"come back"* brings
+  her back. On the PC, *"go to my phone"* sends her over.
+- **Tasks on the PC:** *"open Discord on my PC"*: she glitches over, says why she came, does it with
+  all her desktop powers and comes back to tell you.
+- **Any of her PC commands:** League (*"find a match"*, *"pick Ahri"*, *"ban Yasuo"*, auto accept),
+  Minecraft, Fortnite, apps, memory, macros... go straight to Capri Desktop without her moving.
+- **Your screen:** *"send me a screenshot of my PC"*, or *"show me my PC"* to watch it live.
+- **Files:** *"send me the file called notes.pdf"*: found by name in your PC's folders and sent to the
+  phone (up to 15 MB).
+- **Power:** *"shut down my PC"* or *"restart my PC"* (30 seconds to say *"cancel the shutdown"*),
+  sleep and lock.
+- **Her real voice:** with the PC on she speaks with Capri Desktop's voice (Fish Audio, ElevenLabs,
+  Edge...); with it off, with the Fish Audio or Edge voice copied from it.
+
+*Settings > Help* lists everything with a **Try** button. *Settings > Supporters* thanks everyone who
+supported Capri.
+
+## Her brain
+
+- **Your PC's:** she thinks with Capri Desktop's brain, whatever it uses.
+- **On the phone, offline:** a small model downloaded once (Gemma 3 1B by default, Gemma 3 270M or 4B,
+  Qwen 2.5 1.5B, or any `.gguf` link). Used automatically when the PC is off.
+- **API key:** any OpenAI-compatible API (OpenAI, Anthropic, Gemini, OpenRouter, Groq, Mistral,
+  DeepSeek, xAI, Together, or your own Ollama on the LAN).
+
+Commands like the ones above work even with no brain at all.
+
+## Capri Link (how the phone and the PC talk)
+
+A WebSocket on the local network (`ws://<pc>:47615/capri-link`). After a `hello` exchange of X25519
+keys every message is sealed with NaCl `box`, so nobody else on the Wi-Fi can read or forge them.
+Pairing uses the QR Capri Desktop shows (the PC's key plus a one-time 6-digit code valid for 5
+minutes) or the address and code typed by hand. Capri Desktop's link is off until you turn it on.
+The protocol is `src/link/protocol.ts` (the same file is in Capri Desktop).
 
 ## Development
 
 ```bash
-npm install               # from PowerShell on Windows (llama.rn unpacks its libraries with tar)
-npx expo start --dev-client   # dev server: open it from the development build (QR or LAN list)
-npx expo run:android      # build and install on a connected Android phone
-npx tsc --noEmit          # typecheck
-npx expo-doctor           # dependency checks
+npm install                    # from PowerShell on Windows (llama.rn unpacks its libraries with tar)
+npx expo start --dev-client    # dev server, opened from a development build (QR or LAN list)
+npx expo run:android           # build and install on a connected phone
+npx tsc --noEmit               # typecheck
 ```
 
 `android/` and `ios/` are generated by `npx expo prebuild` and not tracked: native changes go through
-the config plugins in `plugins/` and the local module in `modules/capri-apps` (Android app list,
-launching apps, timers, alarms, play-from-search).
-
-iOS builds need a Mac with Xcode, or EAS Build with an Apple developer account. On iOS, apps are opened
-through their URL schemes (listed in `app.json`), and timers and alarms are left to the Clock app.
+the config plugins in `plugins/` and the local module in `modules/capri-apps` (installed apps, timers,
+alarms, play-from-search, Floating Capri). Release builds are signed with the key given by
+`CAPRI_KEYSTORE_PROPERTIES` (see `plugins/with-release-signing.js`).
 
 ## License
 
