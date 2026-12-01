@@ -115,6 +115,7 @@ class LinkClient {
 
   private setState(next: LinkState): void {
     if (next === this.state) return
+    console.log(`[link] ${this.state} -> ${next}${this.goodHost ? ` (${this.pcName || 'PC'})` : ''}`)
     this.state = next
     this.listeners.forEach((fn) => fn(next))
   }
@@ -146,6 +147,7 @@ class LinkClient {
         return this.pcName
       } catch (err) {
         lastErr = err instanceof LinkError ? err : new LinkError('unreachable', String(err))
+        console.warn(`[link] pairing through ${host} failed: ${lastErr.code}`, lastErr.message)
         // A wrong code or an expired one won't get better on another address
         if (['bad-code', 'code-expired', 'too-many-tries', 'wrong-pc'].includes(lastErr.code)) throw lastErr
       }
@@ -398,6 +400,7 @@ class LinkClient {
       try {
         this.sendRaw(msg)
       } catch (err) {
+        console.warn(`[link] couldn't send ${msg.type}`, err)
         clearTimeout(timer)
         this.pending.delete(msg.id)
         reject(err instanceof LinkError ? err : new LinkError('offline'))

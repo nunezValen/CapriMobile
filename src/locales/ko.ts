@@ -216,5 +216,20 @@ export const ko: Partial<Record<MessageKey, string>> = {
   mic_denied: '네 말을 들으려면 마이크(와 음성 인식)가 필요해. 설정에서 허용할 수 있어.',
   mic_unavailable: '이 휴대폰에서는 음성 인식을 쓸 수 없어.',
   tip_pc: '해 봐: "내 PC에서 Discord 열어"',
-  tip_phone: '해 봐: "신스웨이브 틀어 줘"'
+  tip_phone: '해 봐: "신스웨이브 틀어 줘"',
+  brain_local: "휴대폰 두뇌가 대답하지 못했어: {error}. 설정 > 두뇌에서 다른 모델을 써 봐.",
+  brain_localLoad: "이 휴대폰에서 모델을 불러오지 못했어: {error}. 지우고 다시 받거나 더 작은 모델을 써 봐.",
+  local_test: "테스트",
+  local_testing: "생각 중...",
+  local_testOk: "작동해: \"{text}\"",
+  local_testFail: "실패: {error}",
+  logs_title: "로그",
+  logs_sub: "앱 안에서 일어난 일. 뭔가 안 될 때 보거나 보낼 수 있어",
+  logs_intro: "내가 한 일과 모든 오류, 최신이 아래야. 뭔가 안 되면 도와주는 사람에게 공유해 줘 (Discord, GitHub issue 등).",
+  logs_all: "전체",
+  logs_problems: "문제만",
+  logs_empty: "아직 없어.",
+  logs_share: "공유",
+  logs_clear: "지우기",
+  logs_private: "키와 토큰은 가려져. 공유하기 전까지는 휴대폰에만 있어."
 }

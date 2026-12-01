@@ -16,6 +16,8 @@ const ERROR_KEYS: Record<BrainError, MessageKey> = {
   quota: 'brain_quota',
   model: 'brain_model',
   network: 'brain_network',
+  local: 'brain_local',
+  'local-load': 'brain_localLoad',
   other: 'brain_other'
 }
 

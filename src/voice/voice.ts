@@ -142,12 +142,15 @@ export async function speakLine(text: string, fallbackLang: Lang, onDone?: () =>
       const bytes = await attempt()
       if (mySeq !== seq) return
       if (bytes.length > 200) return await playBytes(bytes, mySeq, onDone)
-    } catch {
+      console.warn(`[voice] engine ${attempts.indexOf(attempt) + 1}/${attempts.length} gave no audio`)
+    } catch (err) {
       // next engine
+      console.warn(`[voice] engine ${attempts.indexOf(attempt) + 1}/${attempts.length} (${source}) failed`, err)
     }
   }
   if (mySeq !== seq) return
   // Last resort: the phone's own voice
+  console.warn("[voice] every engine failed: using the phone's own voice")
   Speech.speak(speakable(text, false), { language: LANG_LOCALES[lang], pitch: 1.12, rate: 1.02, onDone, onStopped: onDone, onError: () => onDone?.() })
 }
 

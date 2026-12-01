@@ -95,8 +95,12 @@ async function context(m: LocalModel): Promise<LlamaContext> {
     await unloadModel()
     // Loaded only when first used: the native library stays out of the way otherwise
     const { initLlama } = await import('llama.rn')
+    const file = modelFile(m.url)
+    console.log(`[local] loading ${m.name} (${Math.round((file.size ?? 0) / 1e6)} MB) from ${file.uri}`)
+    const started = Date.now()
     const ctx = await initLlama({ model: modelFile(m.url).uri.replace(/^file:\/\//, ''), n_ctx: 4096, n_gpu_layers: 0, use_mlock: false })
     loaded = { url: m.url, ctx }
+    console.log(`[local] ${m.name} loaded in ${((Date.now() - started) / 1000).toFixed(1)} s`)
     return ctx
   })()
   try {
@@ -112,16 +116,51 @@ export async function unloadModel(): Promise<void> {
   if (ctx) await ctx.release().catch(() => undefined)
 }
 
-/** One answer from the local model (JSON when the agent asks for it) */
+const errText = (err: unknown): string => (err instanceof Error ? err.message : String(err)).replace(/\s+/g, ' ').trim().slice(0, 180)
+
+/** Thrown when the model can't even be loaded (a broken download, not enough memory...) */
+export class LocalLoadError extends Error {}
+
+/**
+ * One answer from the local model (JSON when the agent asks for it). Not every model's chat template or
+ * grammar support behaves the same on the phone, so a failed attempt is retried with less: without the
+ * JSON grammar, then with the plain built-in template. The agent reads plain text answers too.
+ */
 export async function localChat(m: LocalModel, messages: ChatTurn[], json: boolean): Promise<string> {
-  const ctx = await context(m)
-  const res = await ctx.completion({
-    messages,
-    n_predict: 320,
-    temperature: 0.7,
-    top_p: 0.9,
-    jinja: true,
-    ...(json ? { response_format: { type: 'json_object' as const } } : {})
-  })
-  return (res.content || res.text || '').trim()
+  let ctx: LlamaContext
+  try {
+    ctx = await context(m)
+  } catch (err) {
+    console.warn('[local] load failed', err)
+    throw new LocalLoadError(errText(err))
+  }
+  const base = { messages, n_predict: 320, temperature: 0.7, top_p: 0.9 }
+  const attempts = [
+    ...(json ? [{ ...base, jinja: true, response_format: { type: 'json_object' as const } }] : []),
+    { ...base, jinja: true },
+    { ...base, jinja: false }
+  ]
+  let last: unknown = null
+  for (const params of attempts) {
+    try {
+      const res = await ctx.completion(params)
+      const text = (res.content || res.text || '').trim()
+      if (text) return text
+      last = new Error('empty answer')
+    } catch (err) {
+      console.warn('[local] completion failed', err)
+      last = err
+    }
+  }
+  throw new Error(errText(last))
+}
+
+/** A short test from the model list: what she answers, or why she couldn't */
+export async function testLocal(m: LocalModel): Promise<{ ok: boolean; text: string }> {
+  try {
+    const text = await localChat(m, [{ role: 'user', content: 'Say hi in five words or fewer.' }], false)
+    return { ok: true, text: text.slice(0, 120) }
+  } catch (err) {
+    return { ok: false, text: errText(err) }
+  }
 }

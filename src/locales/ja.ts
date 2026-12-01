@@ -216,5 +216,20 @@ export const ja: Partial<Record<MessageKey, string>> = {
   mic_denied: '声を聞くにはマイク（と音声認識）が必要だよ。設定で許可できるよ。',
   mic_unavailable: 'このスマホでは音声認識が使えないよ。',
   tip_pc: '試してみて：「PCでDiscordを開いて」',
-  tip_phone: '試してみて：「シンセウェーブをかけて」'
+  tip_phone: '試してみて：「シンセウェーブをかけて」',
+  brain_local: "スマホの頭脳が答えられなかったよ：{error}。設定 > 頭脳 で別のモデルを試してね。",
+  brain_localLoad: "このスマホでモデルを読み込めなかったよ：{error}。削除してもう一度ダウンロードするか、小さいモデルを試してね。",
+  local_test: "テスト",
+  local_testing: "考え中...",
+  local_testOk: "動いたよ：「{text}」",
+  local_testFail: "失敗：{error}",
+  logs_title: "ログ",
+  logs_sub: "アプリの中で起きたこと。何かうまくいかないときに見たり送ったりできるよ",
+  logs_intro: "私がしたこととエラーの全部、新しいものが下。何かうまくいかないときは、手伝ってくれる人に共有してね（Discord、GitHubのissueなど）。",
+  logs_all: "すべて",
+  logs_problems: "問題だけ",
+  logs_empty: "まだ何もないよ。",
+  logs_share: "共有",
+  logs_clear: "消去",
+  logs_private: "キーやトークンは隠してあるよ。共有するまでスマホの中だけ。"
 }

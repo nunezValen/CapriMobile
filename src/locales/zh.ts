@@ -216,5 +216,20 @@ export const zh: Partial<Record<MessageKey, string>> = {
   mic_denied: '我需要麦克风（和语音识别）才能听到你。可以在设置里允许。',
   mic_unavailable: '这台手机不支持语音识别。',
   tip_pc: '试试：“在我电脑上打开 Discord”',
-  tip_phone: '试试：“放点合成波”'
+  tip_phone: '试试：“放点合成波”',
+  brain_local: "我在手机上的大脑没能回答：{error}。到 设置 > 大脑 换一个模型试试。",
+  brain_localLoad: "在这台手机上加载不了模型：{error}。删掉重新下载，或者换个小一点的。",
+  local_test: "测试",
+  local_testing: "思考中...",
+  local_testOk: "能用：“{text}”",
+  local_testFail: "失败：{error}",
+  logs_title: "日志",
+  logs_sub: "应用里发生了什么，出问题时可以查看或发送",
+  logs_intro: "我做的每件事和每个错误，最新的在最下面。出问题时，把它分享给帮你的人（Discord、GitHub issue 等）。",
+  logs_all: "全部",
+  logs_problems: "只看问题",
+  logs_empty: "还没有内容。",
+  logs_share: "分享",
+  logs_clear: "清空",
+  logs_private: "密钥和令牌已隐藏。在你分享之前，它只留在你的手机上。"
 }

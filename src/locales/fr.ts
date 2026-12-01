@@ -216,5 +216,20 @@ export const fr: Partial<Record<MessageKey, string>> = {
   mic_denied: "J'ai besoin du micro (et de la reconnaissance vocale) pour t'entendre. Tu peux l'autoriser dans les Réglages.",
   mic_unavailable: "La reconnaissance vocale n'est pas disponible sur ce téléphone.",
   tip_pc: 'Essaie : « ouvre Discord sur mon PC »',
-  tip_phone: 'Essaie : « mets de la synthwave »'
+  tip_phone: 'Essaie : « mets de la synthwave »',
+  brain_local: "Mon cerveau sur ce téléphone n'a pas pu répondre : {error}. Essaie un autre modèle dans Réglages > Cerveau.",
+  brain_localLoad: "Je n'ai pas pu charger le modèle sur ce téléphone : {error}. Supprime-le et retélécharge-le, ou essaie un plus petit.",
+  local_test: "Tester",
+  local_testing: "Je réfléchis...",
+  local_testOk: "Ça marche : « {text} »",
+  local_testFail: "Échec : {error}",
+  logs_title: "Journaux",
+  logs_sub: "Ce qui s'est passé dans l'appli, à regarder ou envoyer quand quelque chose échoue",
+  logs_intro: "Tout ce que j'ai fait et chaque erreur, le plus récent en bas. Si quelque chose échoue, partage ça avec qui t'aide (Discord, issues GitHub...).",
+  logs_all: "Tout",
+  logs_problems: "Problèmes seulement",
+  logs_empty: "Rien pour l'instant.",
+  logs_share: "Partager",
+  logs_clear: "Effacer",
+  logs_private: "Les clés et jetons sont masqués. Ça reste sur ton téléphone jusqu'à ce que tu le partages."
 }

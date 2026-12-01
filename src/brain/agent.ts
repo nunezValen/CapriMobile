@@ -132,8 +132,10 @@ function parseModelJson(raw: string): { say: string; actions: Action[] } {
 
 function brainProblem(err: unknown, lang: Lang): string {
   const code = err instanceof BrainFailure ? err.code : 'other'
-  const key = ({ 'no-brain': 'brain_none', 'pc-offline': 'brain_pcOffline', auth: 'brain_auth', quota: 'brain_quota', model: 'brain_model', network: 'brain_network', other: 'brain_other' } as const)[code]
-  return tr(lang, key, { pc: link.pcName || 'PC' })
+  console.warn(`[brain] failed: ${code}`, err instanceof Error ? err.message : err)
+  const key = ({ 'no-brain': 'brain_none', 'pc-offline': 'brain_pcOffline', auth: 'brain_auth', quota: 'brain_quota', model: 'brain_model', network: 'brain_network', local: 'brain_local', 'local-load': 'brain_localLoad', other: 'brain_other' } as const)[code]
+  const error = err instanceof BrainFailure ? err.message : String(err)
+  return tr(lang, key, { pc: link.pcName || 'PC', error })
 }
 
 async function ensureOnline(lang: Lang): Promise<AgentReply | null> {

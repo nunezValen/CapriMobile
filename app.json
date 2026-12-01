@@ -3,7 +3,7 @@
     "name": "Capri",
     "slug": "capri-mobile",
     "scheme": "capri",
-    "version": "1.1.0",
+    "version": "1.1.1",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
@@ -42,7 +42,7 @@
           "meli"
         ]
       },
-      "buildNumber": "110"
+      "buildNumber": "111"
     },
     "android": {
       "package": "dev.capri.mobile",
@@ -58,7 +58,7 @@
         "android.permission.REQUEST_INSTALL_PACKAGES"
       ],
       "predictiveBackGestureEnabled": false,
-      "versionCode": 110,
+      "versionCode": 111,
       "blockedPermissions": [
         "android.permission.USE_BIOMETRIC",
         "android.permission.USE_FINGERPRINT",
@@ -112,7 +112,14 @@
       "./plugins/with-launcher-queries",
       "./plugins/with-cleartext-lan",
       "expo-asset",
-      "expo-build-properties",
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "extraProguardRules": "-keep class com.rnllama.** { *; }"
+          }
+        }
+      ],
       "./plugins/with-release-signing"
     ]
   }

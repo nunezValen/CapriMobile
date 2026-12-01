@@ -1,6 +1,6 @@
 import React, { useState } from 'react'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
-import { cancelDownload, customModel, deleteModel, downloadModel, isDownloaded, LOCAL_MODELS, type LocalModel } from '../brain/local'
+import { cancelDownload, customModel, deleteModel, downloadModel, isDownloaded, LOCAL_MODELS, testLocal, type LocalModel } from '../brain/local'
 import { useSettings } from '../store/settings'
 import { useT, type MessageKey } from '../i18n'
 import { cp, fonts } from '../theme'
@@ -22,6 +22,13 @@ export function LocalModels(): React.JSX.Element {
   const [error, setError] = useState('')
   const [customUrl, setCustomUrl] = useState('')
   const [, refresh] = useState(0)
+  const [test, setTest] = useState<{ id: string; busy: boolean; ok: boolean; text: string } | null>(null)
+
+  const runTest = async (m: LocalModel): Promise<void> => {
+    setTest({ id: m.id, busy: true, ok: false, text: '' })
+    const r = await testLocal(m)
+    setTest({ id: m.id, busy: false, ok: r.ok, text: r.text })
+  }
 
   const models = [...LOCAL_MODELS, ...settings.local.custom.map(customModel)]
 
@@ -65,6 +72,11 @@ export function LocalModels(): React.JSX.Element {
                 {m.sizeMb ? `~${m.sizeMb >= 1000 ? `${(m.sizeMb / 1000).toFixed(1)} GB` : `${m.sizeMb} MB`} · ` : ''}
                 {t(NOTE[m.note])}
               </Text>
+              {test?.id === m.id && (
+                <Text style={[styles.test, { color: test.busy ? cp.yellow : test.ok ? cp.cyan : cp.red }]}>
+                  {test.busy ? t('local_testing') : test.ok ? t('local_testOk', { text: test.text }) : t('local_testFail', { error: test.text })}
+                </Text>
+              )}
               {busy && (
                 <View style={styles.track}>
                   <View style={[styles.bar, { width: `${Math.round((progress?.p || 0) * 100)}%` }]} />
@@ -77,7 +89,10 @@ export function LocalModels(): React.JSX.Element {
               </Pressable>
             ) : ready ? (
               inUse ? (
-                <Text style={styles.ok}>{t('local_inUse')}</Text>
+                <View style={{ alignItems: 'flex-end', gap: 6 }}>
+                  <Text style={styles.ok}>{t('local_inUse')}</Text>
+                  <CpButton small ghost label={t('local_test')} disabled={!!test?.busy} onPress={() => void runTest(m)} />
+                </View>
               ) : (
                 <View style={{ flexDirection: 'row', gap: 6 }}>
                   <CpButton small label={t('local_use')} onPress={() => update({ local: { ...settings.local, model: m.id }, brain: 'local' })} />
@@ -123,5 +138,6 @@ const styles = StyleSheet.create({
   ok: { fontFamily: fonts.mono, fontSize: 11, letterSpacing: 1.4, color: cp.cyan },
   hint: { fontFamily: fonts.uiMedium, fontSize: 13, color: cp.muted },
   mono: { fontFamily: fonts.mono, fontSize: 13 },
-  error: { fontFamily: fonts.ui, fontSize: 14, color: cp.red }
+  error: { fontFamily: fonts.ui, fontSize: 14, color: cp.red },
+  test: { fontFamily: fonts.uiMedium, fontSize: 13, marginTop: 4 }
 })

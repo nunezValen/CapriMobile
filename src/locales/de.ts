@@ -216,5 +216,20 @@ export const de: Partial<Record<MessageKey, string>> = {
   mic_denied: 'Ich brauche das Mikrofon (und die Spracherkennung), um dich zu hören. Du kannst es in den Einstellungen erlauben.',
   mic_unavailable: 'Spracherkennung ist auf diesem Handy nicht verfügbar.',
   tip_pc: 'Probier: „öffne Discord auf meinem PC“',
-  tip_phone: 'Probier: „spiel etwas Synthwave“'
+  tip_phone: 'Probier: „spiel etwas Synthwave“',
+  brain_local: "Mein Gehirn auf diesem Handy konnte nicht antworten: {error}. Probier ein anderes Modell unter Einstellungen > Gehirn.",
+  brain_localLoad: "Ich konnte das Modell auf diesem Handy nicht laden: {error}. Lösch es und lade es neu, oder nimm ein kleineres.",
+  local_test: "Testen",
+  local_testing: "Denke nach...",
+  local_testOk: "Läuft: „{text}“",
+  local_testFail: "Fehlgeschlagen: {error}",
+  logs_title: "Logs",
+  logs_sub: "Was in der App passiert ist, zum Ansehen oder Senden, wenn etwas schiefgeht",
+  logs_intro: "Alles, was ich getan habe, und jeder Fehler, das Neueste unten. Wenn etwas schiefgeht, teil das mit dem, der dir hilft (Discord, GitHub-Issues...).",
+  logs_all: "Alles",
+  logs_problems: "Nur Probleme",
+  logs_empty: "Noch nichts.",
+  logs_share: "Teilen",
+  logs_clear: "Leeren",
+  logs_private: "Schlüssel und Tokens werden versteckt. Es bleibt auf deinem Handy, bis du es teilst."
 }

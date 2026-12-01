@@ -1,3 +1,5 @@
+// First: catches everything the rest of the app logs while it loads (Settings > Logs)
+import './src/debug/logs';
 import { registerRootComponent } from 'expo';
 
 import App from './App';

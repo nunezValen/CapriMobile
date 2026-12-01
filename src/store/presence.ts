@@ -14,6 +14,7 @@ export const getPresence = (): Presence => current
 
 export function setPresence(next: Presence): void {
   if (next === current) return
+  console.log(`[presence] ${current} -> ${next}`)
   current = next
   void AsyncStorage.setItem(ITEM, next).catch(() => undefined)
   listeners.forEach((fn) => fn(next))

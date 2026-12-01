@@ -1,7 +1,7 @@
 import { link } from '../link/client'
 import type { ChatTurn } from '../link/protocol'
 import { cloudKeyNow, settingsNow } from '../store/settings'
-import { findModel, isDownloaded, localChat, type LocalModel } from './local'
+import { findModel, isDownloaded, localChat, LocalLoadError, type LocalModel } from './local'
 
 /** The same cloud providers Capri Desktop offers (LlmProviderForm), all OpenAI-compatible */
 export const CLOUD_PRESETS: { id: string; label: string; baseUrl: string }[] = [
@@ -17,7 +17,7 @@ export const CLOUD_PRESETS: { id: string; label: string; baseUrl: string }[] = [
   { id: 'custom', label: 'Custom / Ollama', baseUrl: '' }
 ]
 
-export type BrainError = 'no-brain' | 'pc-offline' | 'auth' | 'quota' | 'model' | 'network' | 'other'
+export type BrainError = 'no-brain' | 'pc-offline' | 'auth' | 'quota' | 'model' | 'network' | 'local' | 'local-load' | 'other'
 
 export class BrainFailure extends Error {
   constructor(public code: BrainError, detail?: string) {
@@ -61,6 +61,7 @@ async function cloudChat(messages: ChatTurn[], json: boolean): Promise<string> {
       })
     })
     if (!res.ok) {
+      console.warn(`[brain] ${base} answered ${res.status} for model ${cloud.model}`, (await res.clone().text().catch(() => '')).slice(0, 300))
       // Some providers don't take response_format: once more without it
       if (json && res.status === 400) return cloudChat(messages, false)
       throw new BrainFailure(errorFor(res.status), `${res.status}`)
@@ -93,6 +94,8 @@ export function activeBrain(): 'pc' | 'cloud' | 'local' | 'none' {
   const cloudReady = !!s.cloud.model && !!normalizeBase(s.cloud.baseUrl)
   const local = !!localReady()
   if (s.brain === 'local' && local) return 'local'
+  // Chosen but not on the phone (deleted, or the download didn't finish): no silent jump to a cloud model
+  if (s.brain === 'local' && !(link.isPaired() && link.getState() === 'online')) return 'none'
   if (s.brain === 'cloud' && cloudReady) return 'cloud'
   if (s.brain === 'pc' && link.isPaired()) return link.getState() === 'online' ? 'pc' : local ? 'local' : cloudReady ? 'cloud' : 'pc'
   if (link.isPaired() && link.getState() === 'online') return 'pc'
@@ -101,6 +104,7 @@ export function activeBrain(): 'pc' | 'cloud' | 'local' | 'none' {
 
 export async function complete(messages: ChatTurn[], json = false): Promise<string> {
   const brain = activeBrain()
+  console.log(`[brain] asking ${brain} (chosen: ${settingsNow().brain}${json ? ', json' : ''})`)
   if (brain === 'none') throw new BrainFailure('no-brain')
   if (brain === 'pc') {
     if (link.getState() !== 'online') {
@@ -119,7 +123,8 @@ export async function complete(messages: ChatTurn[], json = false): Promise<stri
     try {
       return await localChat(m, messages, json)
     } catch (err) {
-      throw new BrainFailure('model', String(err))
+      // Her own brain on the phone: say what really went wrong, not a cloud provider's message
+      throw new BrainFailure(err instanceof LocalLoadError ? 'local-load' : 'local', err instanceof Error ? err.message : String(err))
     }
   }
   return cloudChat(messages, json)

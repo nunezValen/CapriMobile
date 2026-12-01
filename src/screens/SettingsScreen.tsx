@@ -1,4 +1,6 @@
 import React, { useEffect, useState } from 'react'
+import { findModel } from '../brain/local'
+import { LogsPanel } from './LogsPanel'
 import { Alert, AppState, BackHandler, Platform, ScrollView, StyleSheet, Text, View } from 'react-native'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { canDrawOverlays, hasUsageAccess, openOverlaySettings, openUsageSettings, overlaySupported, stopOverlay } from '../../modules/capri-apps'
@@ -17,7 +19,7 @@ import { PairPanel } from './PairPanel'
 
 const appJson = require('../../app.json') as { expo: { version: string } }
 
-type Sub = 'main' | 'pair' | 'brain' | 'help' | 'supporters'
+type Sub = 'main' | 'pair' | 'brain' | 'help' | 'supporters' | 'logs'
 
 const LANGS: { code: Lang; label: string }[] = LANG_LIST.map((code) => ({ code, label: LANG_NAMES[code] }))
 
@@ -114,7 +116,15 @@ export function SettingsScreen({ onClose, onReset }: { onClose: () => void; onRe
   }
 
   const paired = linkState !== 'unpaired'
-  const brainLabel = settings.brain === 'pc' ? t('brain_usePc') : settings.brain === 'cloud' ? `${t('brain_useCloud')} · ${settings.cloud.model}` : t('brain_none')
+  const localName = findModel(settings.local.model)?.name || ''
+  const brainLabel =
+    settings.brain === 'pc'
+      ? t('brain_usePc')
+      : settings.brain === 'cloud'
+        ? `${t('brain_useCloud')} · ${settings.cloud.model}`
+        : settings.brain === 'local' && localName
+          ? `${t('brain_useLocal')} · ${localName}`
+          : t('brain_none')
 
   return (
     <Screen tag={sub === 'main' ? 'settings' : sub} onBack={back}>
@@ -143,6 +153,13 @@ export function SettingsScreen({ onClose, onReset }: { onClose: () => void; onRe
           <>
             <PageHead index={7} tag="ko-fi" title={t('sup_title')} />
             <SupportersPanel />
+          </>
+        )}
+
+        {sub === 'logs' && (
+          <>
+            <PageHead index={8} tag="logs" title={t('logs_title')} />
+            <LogsPanel />
           </>
         )}
 
@@ -240,6 +257,7 @@ export function SettingsScreen({ onClose, onReset }: { onClose: () => void; onRe
             <Section label={`${overlaySupported ? '05' : '04'} // ${t('set_help')}`}>
               <CpOption title={t('help_title')} sub={t('help_intro')} onPress={() => setSub('help')} right={<Text style={styles.chev}>{'>'}</Text>} />
               <CpOption title={t('set_supporters')} sub={t('sup_intro')} onPress={() => setSub('supporters')} right={<Text style={styles.chev}>{'>'}</Text>} />
+              <CpOption title={t('logs_title')} sub={t('logs_sub')} onPress={() => setSub('logs')} right={<Text style={styles.chev}>{'>'}</Text>} />
             </Section>
 
             <Section label={`${overlaySupported ? '06' : '05'} // ${t('set_about')}`}>

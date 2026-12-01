@@ -216,5 +216,20 @@ export const pt: Partial<Record<MessageKey, string>> = {
   mic_denied: 'Preciso do microfone (e do reconhecimento de voz) para te ouvir. Dá para permitir nos Ajustes.',
   mic_unavailable: 'O reconhecimento de voz não está disponível neste celular.',
   tip_pc: 'Tente: "abre o Discord no meu PC"',
-  tip_phone: 'Tente: "toca um synthwave"'
+  tip_phone: 'Tente: "toca um synthwave"',
+  brain_local: "Meu cérebro do celular não conseguiu responder: {error}. Tente outro modelo em Ajustes > Cérebro.",
+  brain_localLoad: "Não consegui carregar o modelo neste celular: {error}. Apague e baixe de novo, ou tente um menor.",
+  local_test: "Testar",
+  local_testing: "Pensando...",
+  local_testOk: "Funciona: \"{text}\"",
+  local_testFail: "Falhou: {error}",
+  logs_title: "Logs",
+  logs_sub: "O que aconteceu dentro do app, para ver ou enviar quando algo falha",
+  logs_intro: "Tudo o que fiz e cada erro, o mais novo embaixo. Se algo falhar, compartilhe isto com quem estiver te ajudando (Discord, issues do GitHub...).",
+  logs_all: "Tudo",
+  logs_problems: "Só problemas",
+  logs_empty: "Nada ainda.",
+  logs_share: "Compartilhar",
+  logs_clear: "Limpar",
+  logs_private: "Chaves e tokens ficam ocultos. Fica no seu celular até você compartilhar."
 }

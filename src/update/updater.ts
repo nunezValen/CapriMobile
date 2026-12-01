@@ -39,9 +39,11 @@ export async function checkForUpdate(): Promise<{ release: Release | null; error
     const data = (await res.json()) as { tag_name?: string; body?: string; assets?: { name: string; browser_download_url: string; size: number }[] }
     const version = String(data.tag_name || '').replace(/^v/, '')
     const apk = (data.assets || []).find((a) => a.name.toLowerCase().endsWith('.apk'))
+    console.log(`[update] latest ${version || '?'}${apk ? '' : ' (no apk)'}, mine ${currentVersion()}`)
     if (!version || !apk || !newer(version, currentVersion())) return { release: null }
     return { release: { version, apkUrl: apk.browser_download_url, sizeMb: Math.round(apk.size / 1e6), notes: String(data.body || '').slice(0, 600) } }
   } catch (err) {
+    console.warn('[update] check failed', err)
     return { release: null, error: err instanceof Error ? err.message : String(err) }
   }
 }
